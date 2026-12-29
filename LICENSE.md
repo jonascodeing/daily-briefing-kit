@@ -1,6 +1,6 @@
 # Who owns this
 
-Copyright © 2026 the maker of this briefing kit. All rights reserved, except for what is allowed here.
+Copyright © 2026 Jonas Davis. All rights reserved, except for what is allowed here.
 
 **It is free to use, and not to copy or sell.**
 
