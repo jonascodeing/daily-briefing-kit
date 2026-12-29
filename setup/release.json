@@ -1,9 +1,16 @@
 {
-  "version": 1,
-  "commit": "93b733842c726dce07ba26d25806a36dfc308407",
+  "version": 2,
+  "commit": "6b374158d45204e2d34c8ce20a8b7771fbebfb36",
   "sent": "2026-12-29",
-  "changes": "The first version.",
-  "history": [],
+  "changes": "The foot of the page now says who makes this briefing, with a button to support it if you want to. Feedback can also go to the maker as a private email.",
+  "history": [
+    {
+      "version": 1,
+      "commit": "93b733842c726dce07ba26d25806a36dfc308407",
+      "sent": "2026-12-29",
+      "changes": "The first version."
+    }
+  ],
   "files": [
     "package.json",
     "setup/HANDOVER.md",
@@ -35,6 +42,7 @@
     "setup/practice-calendar.mjs",
     "setup/practice.mjs",
     "setup/project.json",
+    "setup/release.json",
     "setup/release.mjs",
     "setup/scan.mjs",
     "setup/sources.test.mjs",
