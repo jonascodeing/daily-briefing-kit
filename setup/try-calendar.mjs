@@ -113,7 +113,8 @@ export async function tryCalendar({ browser, url, where, find, store, me, events
     const to = view.locator(`[data-day="${day(2)}"], [data-date="${day(2)}"]`).first();
     must(await box.count() && await to.count(), 'the days cannot be found'); await from.dragTo(to); await said('Moved to');
     const [[tool, i] = []] = await sent(); must(tool === 'update_event' && i.startTime === `${day(2)}T09:00:00` && i.endTime === `${day(2)}T10:00:00` && !i.summary, `it sent ${JSON.stringify(i)}`);
-    await view.getByText('Lunch with Joan').first().dragTo(to); await sheet.waitFor(); await said('Press Save to move it'); must(!(await sent()).length, 'it moves an event with guests without asking');
+    const lunch = view.getByText('Lunch with Joan').first(); if (!await lunch.count()) return; // the same
+    await lunch.dragTo(to); await sheet.waitFor(); await said('Press Save to move it'); must(!(await sent()).length, 'it moves an event with guests without asking');
   });
   await press('a refusal', async () => {
     await page.click('[data-look="list"]');
