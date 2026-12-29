@@ -1,9 +1,9 @@
 /**
- * What the setup page makes of the three answers: the words for Claude, and the steps for this
+ * What the setup page makes of the four answers: the words for Claude, and the steps for this
  * person and no others. page.mjs puts this file into the page as it stands, so it uses nothing
  * from outside.
  *
- * answers: { plan: 'personal' | 'business', fresh: no Claude yet, google: 0–9, mail: their Google addresses,
+ * answers: { computer: 'mac' | 'windows' (anything that is not a Mac), plan: 'personal' | 'business', fresh: no Claude yet, google: 0–9, mail: their Google addresses,
  *            microsoft: 0 | 1, reads: ids of sources.mjs }
  * names:   { id: name }
  */
@@ -12,12 +12,14 @@ const list = all => all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.a
 const has = (answers, ids) => ids.filter(id => answers.reads.includes(id));
 const many = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n];
 
-/** What can be chosen with these accounts. */
-export const offered = ({ google, microsoft }) => [...(google ? GOOGLE : []), ...(microsoft ? MICROSOFT : []), 'texts'];
+/** What the computer is called. */
+export const COMPUTERS = { mac: 'Mac', windows: 'Windows' };
+/** What can be chosen with this computer and these accounts. Only a Mac has the texts of a phone where a helper can read them. */
+export const offered = ({ google, microsoft, computer }) => [...(google ? GOOGLE : []), ...(microsoft ? MICROSOFT : []), ...(computer === 'windows' ? [] : ['texts'])];
 
 /** The answers, for Claude. setup/HANDOVER.md, Step 2, looks for the first line. */
 export const choice = (answers, names) => `What I have chosen on the setup page:
-- My Claude plan: ${answers.plan === 'business' ? 'business (Team or Enterprise)' : 'personal (Pro or Max)'}
+${COMPUTERS[answers.computer] ? `- My computer: ${COMPUTERS[answers.computer]}\n` : ''}- My Claude plan: ${answers.plan === 'business' ? 'business (Team or Enterprise)' : 'personal (Pro or Max)'}
 - Google accounts: ${answers.google}${answers.mail?.length ? `, the one I use most first: ${answers.mail.join(', ')}` : ''}
 - Microsoft accounts: ${answers.microsoft}
 - It may read: ${answers.reads.map(id => `${names[id]} (${id})`).join(', ')}
@@ -25,6 +27,7 @@ export const choice = (answers, names) => `What I have chosen on the setup page:
 
 /** In one line, for the person. */
 export const inShort = (answers, names) => [
+  COMPUTERS[answers.computer],
   `${answers.plan === 'business' ? 'Business' : 'Personal'} Claude plan`,
   answers.google && `${answers.google} Google account${answers.google > 1 ? 's' : ''}`,
   answers.microsoft && '1 Microsoft account',

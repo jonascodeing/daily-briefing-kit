@@ -167,6 +167,10 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
   <div id="project-list"><div class="wrap body">
     <h2 class="vh">Projects</h2>
     <p id="project-said" role="status" hidden></p>
+    <div id="project-none" hidden>
+      <h3>No projects yet</h3>
+      <p>Some things run over many messages and dates, like a new roof or a family trip. A project keeps them together, with where it stands today.</p>
+      <p id="project-none-idea">Claude suggests one here when it sees that several things belong together. You can also start one yourself.</p></div>
     <div class="rows" id="project-rows">${projects.map(projectCard).join('')}</div>
     <button type="button" class="kit-btn" id="project-start" aria-expanded="false" aria-controls="project-form">Start a project</button>
     <form id="project-form" class="own-form" hidden>
@@ -258,7 +262,6 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     <p class="small" id="task-note"></p>
     <ul id="task-list" data-own="${esc(JSON.stringify({ list: actions.own, old: sections.oldFiles || [], gone: [...(sections.ownGone || []).map(({ id, at }) => ({ id, at })), ...(sections.done || []).filter(e => e.kind === 'own').map(e => ({ id: e.id, at: e.at }))].filter(g => !actions.own.some(t => t.id === g.id)) }))}">${actions.groups.flatMap(g => g.rows.map(r => task(r, g.name))).join('')}${actions.aside.map(r => task(r, 'When you can', r.why)).join('')}${actions.done.map(r => task(r, 'When you can')).join('')}</ul>
     <p id="task-none" hidden></p>
-    <p class="small" id="start-line" hidden>Do several of these belong together? <button type="button" class="link-btn" id="start-first">Start a project</button></p>
     ${ownRow}
     <template id="icons">${['page', 'app', 'file', 'call', 'email', 'text', 'event'].map(k => `<span data-icon="${k}">${icon(k)}</span>`).join('')}</template>
   </div>
@@ -427,7 +430,7 @@ ${watchErrors}
 <nav class="places" aria-label="Parts of this page"><div class="wrap">
   <a href="#briefing" data-place="briefing" aria-current="page">Briefing</a>
   <a href="#tasks" data-place="tasks">Tasks <span class="n open-count">${actions.total}</span></a>
-  <a href="#projects" data-place="projects" hidden>Projects <span class="n" id="project-count"></span><span class="badge" id="project-new" hidden></span></a>
+  <a href="#projects" data-place="projects">Projects <span class="n" id="project-count"></span><span class="badge" id="project-new" hidden></span></a>
   <a href="#mail" data-place="mail" class="for-mail">Mail <span class="n" id="mail-new"></span></a>
   <a href="#calendar" data-place="calendar" class="for-calendar">Calendar</a>
   <a href="#search" data-place="search" class="to-search" aria-label="Search everything"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13z M15.5 15.5L21 21"/></svg><span>Search</span></a>

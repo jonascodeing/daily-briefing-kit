@@ -324,8 +324,7 @@ footer { box-sizing: content-box; padding: 24px var(--pad) 48px; font-size: 15px
 .day-btn { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 600; }
 .day-btn:hover { background: var(--sage); }
 @media (max-width: 560px) { .day-btn { flex: 1 1 100%; } .later-form label, .later-form #later-cancel { margin-left: 0; } #own-remove { margin-left: 0; } }
-#start-line { margin-top: 22px; }
-#start-line .link-btn { font-size: 15px; }
+#project-none { max-width: 620px; margin-bottom: 22px; }
 
 /* Projects: his own, then one that Claude suggests. Each has its overview. */
 .project { color: var(--ink); text-decoration: none; }
@@ -602,6 +601,6 @@ dialog.sheet::backdrop { background: rgb(47 58 36 / .5); }
 #toast button { min-height: 44px; border: 0; background: none; color: inherit; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
 @media print {
-  .suggested, .places, .check, .group-tools, .tools, .pick, .acts, .add-task, .own-form, .later-form, #start-line, .chevron, .link-btn, .week, .kit, .kit-open, .plans, #sync, #link-pref, #filter-box, #mail-box, .day-do, .foot, .made-by .kit-btn { display: none; }
+  .suggested, .places, .check, .group-tools, .tools, .pick, .acts, .add-task, .own-form, .later-form, .chevron, .link-btn, .week, .kit, .kit-open, .plans, #sync, #link-pref, #filter-box, #mail-box, .day-do, .foot, .made-by .kit-btn { display: none; }
   .inside[hidden], #view-tasks[hidden] { display: block !important; }
 }

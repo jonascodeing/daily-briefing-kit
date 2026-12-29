@@ -793,7 +793,7 @@
   // project, so the links are plain links, Back works and any of them can be bookmarked. Each
   // place is left where it was scrolled to; all but the Briefing and Search open at their top.
   // Settings and Feedback are dialogs over whichever place he is in, with an address too.
-  var projectTab = document.querySelector('[data-place="projects"]'), place = 'briefing', left = {}, starting = false;
+  var place = 'briefing', left = {};
   var views = {}, sheets = {}, trail = [];
   all('.view').forEach(function (v) { views[v.getAttribute('data-view')] = { el: v }; });
   try { history.scrollRestoration = 'manual'; } catch (e) {}
@@ -804,7 +804,7 @@
     trail = trail.slice(0, known + 1);
     Object.keys(sheets).forEach(function (k) { if (k !== at && sheets[k].el.open) sheets[k].el.close(); });
     if (sheets[at]) { showSheet(at); return; }
-    var project = wanted(), view = /^project/.test(at) ? (projectTab.hidden ? 'briefing' : 'projects') : views[at] ? at : 'briefing';
+    var project = wanted(), view = /^project/.test(at) ? 'projects' : views[at] ? at : 'briefing';
     var to = view + (project ? ' ' + project : ''), from = place.split(' ')[0];
     if (to === place) return;
     left[place] = window.scrollY;
@@ -819,7 +819,7 @@
     bodies.forEach(function (p) { p.hidden = p.getAttribute('data-project-page') !== project; });
     placeRows();
     // What was just said about a project is said once.
-    if (view !== 'projects' && (!said.hidden || starting)) { said.hidden = true; startForm(false); drawProjects(); }
+    if (view !== 'projects' && (!said.hidden || !byId('project-form').hidden)) { said.hidden = true; startForm(false); drawProjects(); }
     if (views[view].fill) views[view].fill();
     window.scrollTo(0, view === 'briefing' || view === 'search' ? left[view] || 0 : Math.min(window.scrollY, document.querySelector('header').offsetHeight));
     if (project) document.querySelector('[data-project-page="' + project + '"] h2').focus({ preventScroll: true });
@@ -940,7 +940,6 @@
     b.addEventListener('click', function () { said.hidden = true; undo(); });
     said.appendChild(b);
     said.hidden = false;
-    projectTab.hidden = false;
   }
   function drawProjects() {
     makeBodies(); assign();
@@ -965,9 +964,9 @@
     byId('project-off').hidden = !ideas;
     local.hidden = !(unknown && shared === 'here');
     var many = Object.keys(names).length, fresh = byId('project-new');
-    projectTab.hidden = !ideas && !many && !over && said.hidden && !starting;
+    byId('project-none').hidden = !!(ideas || many || over);
+    byId('project-none-idea').hidden = off;
     byId('project-over').hidden = !over;
-    byId('start-line').hidden = !projectTab.hidden;
     byId('project-count').textContent = many || '';
     fresh.hidden = !ideas;
     fresh.innerHTML = ideas + '<span> new</span>';
@@ -1054,15 +1053,13 @@
     });
   }
   function startForm(open) {
-    starting = open;
     byId('project-form').hidden = !open;
     byId('project-start').setAttribute('aria-expanded', String(open));
     byId('project-start').hidden = open;
     if (open) { byId('project-name').value = byId('project-about').value = ''; byId('project-name').focus(); }
   }
   byId('project-start').addEventListener('click', function () { startForm(true); });
-  byId('start-first').addEventListener('click', function () { starting = true; drawProjects(); go('projects'); startForm(true); });
-  byId('project-cancel').addEventListener('click', function () { startForm(false); drawProjects(); if (projectTab.hidden) go('tasks'); else byId('project-start').focus(); });
+  byId('project-cancel').addEventListener('click', function () { startForm(false); drawProjects(); byId('project-start').focus(); });
   byId('project-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var name = byId('project-name').value.replace(/\s+/g, ' ').trim(), about = byId('project-about').value.replace(/\s+/g, ' ').trim(), map = choices(), id = 'mine-' + Date.now().toString(36);

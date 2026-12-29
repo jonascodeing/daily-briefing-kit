@@ -104,7 +104,7 @@ https://github.com/settings/personal-access-tokens .
 
 ## Text messages
 
-A Mac sends them; nothing else can. It has to have the messages itself: on the iPhone that is Settings, the name at the top, iCloud, Messages, and for
+A Mac sends them; nothing else can, a Windows computer included. It has to have the messages itself: on the iPhone that is Settings, the name at the top, iCloud, Messages, and for
 green messages Settings, Apps, Messages, Text Message Forwarding. It does not work with only an iPhone, with
 Android or with WhatsApp: say so before anyone starts.
 
@@ -172,7 +172,7 @@ What {{NAME}} ticks, adds, puts off or groups into a project on the page is kept
 documents whose names start with `log-`. Every device shows it, and every run reads it. The page and the runs
 look after those documents: never write to them yourself. If {{NAME}} asks you to add or tick something, say
 where it is on the page: **Tasks**, then **Add a task**, or the box in front of it. A project starts under
-**Projects**, or with **Start a project** under Tasks while there is none.
+**Projects**, with **Start a project**.
 
 A photo, a PDF or a text file goes with a task under **Add a time, notes, a link or a photo**. If the page does not
 offer photos there, or ticks do not show up on another device, see the next part. If it says there is no room left, old photos

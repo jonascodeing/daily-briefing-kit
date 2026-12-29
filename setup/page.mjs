@@ -5,7 +5,7 @@
  *                         Claude with it, so it must be on main.
  *   setup/mac/contacts.html  pictures for a Mac without contacts. install.sh opens it if texts have
  *                         no names, so it is kept in the project too
- *   dist/setup-page.html  the page itself. It asks three questions (steps.mjs), shows how to do
+ *   dist/setup-page.html  the page itself. It asks four questions (steps.mjs), shows how to do
  *                         each step in moving pictures (guides.mjs), and opens Claude
  *                         with MESSAGE.md, which holds the answers and points to START.md
  */

@@ -13,6 +13,7 @@ link to where each point comes from.
 Step 2 already and was shown there what each thing reads, what it needs and how it is kept safe. Do not ask them again. That page
 also has moving pictures of what to press for GitHub, the connections, my texts ("Switch on your texts") and the repository of the
 task ("Claude asks you to edit the task? See how", at its end). When you ask me for one of these, name that part of the page.
+"My computer" says what I sit at. With Windows, name the keys of Windows, such as Ctrl and V to paste, and do not bring up my texts: they need a Mac.
 
 ## How to talk to me
 
@@ -128,7 +129,7 @@ want it. This is what I can choose from:
 
 **From your Mac**
 
-- **Text messages** (`texts`, no connection: a helper on their Mac). The words of your messages from the last two days, sent and received, as the Messages app on your Mac shows them, with the names from your contacts. If someone is not in your contacts, their name comes from their own emails, if you have those read, or from what they wrote. No photos. Messages with sign-in codes and from short numbers, like banks use, never leave your Mac. It finds questions you have not answered and plans made by text. It never sends a text. Every hour a small helper on your Mac scrambles the messages and puts them in your private GitHub folder, in place of the ones before. You need a Mac that has your messages. It does not work with only an iPhone, with Android or with WhatsApp. macOS asks you to give the helper “Full Disk Access”. That is a strong permission: it would allow reading every file on the Mac. The helper reads only Messages and Contacts.
+- **Text messages** (`texts`, no connection: a helper on their Mac). The words of your messages from the last two days, sent and received, as the Messages app on your Mac shows them, with the names from your contacts. If someone is not in your contacts, their name comes from their own emails, if you have those read, or from what they wrote. No photos. Messages with sign-in codes and from short numbers, like banks use, never leave your Mac. It finds questions you have not answered and plans made by text. It never sends a text. Every hour a small helper on your Mac scrambles the messages and puts them in your private GitHub folder, in place of the ones before. You need a Mac that has your messages. It does not work with only an iPhone or a Windows computer, with Android or with WhatsApp. macOS asks you to give the helper “Full Disk Access”. That is a strong permission: it would allow reading every file on the Mac. The helper reads only Messages and Contacts.
 
 And this holds for all of it:
 
@@ -145,7 +146,7 @@ And this holds for all of it:
    Give each option what it reads, in a few words.
    - "What may it read from Google?" (`multiSelect`): Gmail, Google Calendar, Google Drive, Nothing from Google
    - "What may it read from Microsoft?" (`multiSelect`): Outlook email, Outlook calendar, OneDrive, Nothing from Microsoft
-   - "Your text messages too?": Yes, I have a Mac that shows them; No
+   - "Your text messages too?": Yes, I have a Mac that shows them; No, or I only have Windows
    - "How many Google accounts is this about?": One or none; Two or more
 
    Without that tool, ask in the chat. Wait for my answer. Silence, "whatever you think" or "carry on" is no
@@ -472,8 +473,8 @@ In a few short lines:
   change it;
 - with Google Calendar: that **Calendar** at the top of the page shows my whole calendar, and that what I change there
   changes in Google Calendar. Events from Outlook show there too, and are changed in Outlook. The first time, Claude asks whether the page may use it: I choose
-  Allow. If I have an iPhone or a Mac, **Settings**, then **Calendar**, says how the same events
-  show up there;
+  Allow. If I have an iPhone or a Mac, or use Outlook on Windows, **Settings**, then **Calendar**, says how the same
+  events show up there;
 - when it is rewritten, and that each run uses some of my Claude plan;
 - **if anything is wrong or should change:** open https://claude.ai/code , choose
   `daily-briefing`, and say it in my own words, like "my briefing didn't come", "send it at 7",

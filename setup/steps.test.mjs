@@ -1,4 +1,4 @@
-/** The setup page's three answers: what each person is told to do, and what their Claude is told. */
+/** The setup page's four answers: what each person is told to do, and what their Claude is told. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,6 +36,17 @@ test('several on a personal plan are connected in Claude itself', () => {
   assert.match(JSON.stringify(guides(a, names).connect), /press \*\*Gmail\*\*, then \*\*Add another account/);
 });
 
+test('Windows: the same steps, no texts, and the keys of that computer', () => {
+  const a = { computer: 'windows', plan: 'personal', google: 2, microsoft: 1, reads: ['mail', 'calendar', 'outlook'] }, mac = { ...a, computer: 'mac' };
+  assert.deepEqual(told(a), told(mac));
+  assert.ok(!offered(a).includes('texts') && offered(mac).includes('texts'));
+  assert.deepEqual(offered({ computer: 'windows', google: 0, microsoft: 0 }), []);
+  assert.doesNotMatch(all(a) + JSON.stringify(Object.entries(guides(a, names)).filter(([name]) => !['texts', 'contacts'].includes(name))), /\bMac\b|Command|Terminal|Return/);
+  assert.match(JSON.stringify(guides(a, names).start), /The Enter key/); assert.match(JSON.stringify(guides(mac, names).start), /The Return key/);
+  assert.match(choice(a, names), /^- My computer: Windows$/m); assert.match(choice(mac, names), /^- My computer: Mac$/m);
+  assert.ok(inShort(a, names).startsWith('Windows · Personal') && startText().includes('"My computer" says what I sit at'));
+});
+
 /** What guide.js can draw, and a place for the pointer where something is to be pressed. */
 const drawn = scenes => { for (const s of scenes) {
   assert.ok(s.say && s.body.length && (s.say.split('**').length % 2), s.say);
@@ -46,11 +57,11 @@ const drawn = scenes => { for (const s of scenes) {
 
 test('any answers give steps that fit, in order, and a message that says the same', () => {
   let n = 0;
-  for (const plan of ['personal', 'business']) for (const google of [0, 1, 2, 9]) for (const microsoft of [0, 1]) {
-    const can = offered({ google, microsoft });
-    assert.equal(can.includes('mail'), google > 0); assert.equal(can.includes('outlook'), microsoft > 0); assert.ok(can.includes('texts'));
+  for (const computer of ['mac', 'windows']) for (const plan of ['personal', 'business']) for (const google of [0, 1, 2, 9]) for (const microsoft of [0, 1]) {
+    const can = offered({ computer, google, microsoft });
+    assert.equal(can.includes('mail'), google > 0); assert.equal(can.includes('outlook'), microsoft > 0); assert.equal(can.includes('texts'), computer === 'mac');
     for (let bits = 1; bits < 2 ** can.length; bits++) {
-      const a = { plan, google, microsoft, reads: can.filter((_, i) => bits & 2 ** i) }, list = steps(a, names);
+      const a = { computer, plan, google, microsoft, reads: can.filter((_, i) => bits & 2 ** i) }, list = steps(a, names);
       assert.equal(list.filter(s => s.open).length, 1);
       assert.ok(list.findIndex(s => s.open) < (list.findIndex(s => s.later) + 1 || 99));
       assert.doesNotMatch(JSON.stringify(list), /undefined|null|\b(?:no|one) accounts|  /);
@@ -65,7 +76,7 @@ test('any answers give steps that fit, in order, and a message that says the sam
 });
 
 test('the message fits in a link, and the instructions know its first line', () => {
-  const a = { plan: 'business', google: 9, microsoft: 1, reads: IDS, mail: Array.from({ length: 9 }, (_, i) => `someone.with.a.long.name${i}@company.example`) }, first = 'What I have chosen on the setup page';
+  const a = { computer: 'mac', plan: 'business', google: 9, microsoft: 1, reads: IDS, mail: Array.from({ length: 9 }, (_, i) => `someone.with.a.long.name${i}@company.example`) }, first = 'What I have chosen on the setup page';
   const text = message().replace('{{CHOICE}}', choice(a, names));
   assert.doesNotMatch(text, /\{\{/);
   assert.ok(`https://claude.ai/code?prompt=${encodeURIComponent(text)}`.length < 6000);

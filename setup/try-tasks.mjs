@@ -90,11 +90,12 @@ export async function tryTasks({ browser, url, where, find }) {
     await shared('it does not come back', () => row(A, '2 yards').isVisible());
   });
   await press('a project of one\'s own', async () => {
-    if (await A.locator('.places [data-place="projects"]').isVisible()) { await go(A, 'projects'); if (await A.locator('#project-form').isHidden()) await A.click('#project-start'); } else await A.click('#start-first');
+    must(await A.locator('.places [data-place="projects"]').isVisible(), 'Projects is not at the top');
+    await go(A, 'projects'); await A.click('#project-start');
     await A.fill('#project-name', 'Barn roof'); await A.fill('#project-about', 'A new one before winter'); await A.click('#project-form [type=submit]');
     await A.locator('.project-body:not([hidden]) [data-choose-tasks]').click(); await A.locator('.chooser label', { hasText: '2 yards' }).locator('input').click();
-    await shared('the phone has no Projects', () => B.locator('.places [data-place="projects"]').isVisible());
-    await go(B, 'projects'); await B.locator('.project', { hasText: 'Barn roof' }).click();
+    await go(B, 'projects'); await shared('the phone does not have the project', () => B.locator('.project', { hasText: 'Barn roof' }).isVisible());
+    await B.locator('.project', { hasText: 'Barn roof' }).click();
     await shared('its task is missing on the phone', async () => await B.locator('.project-body:not([hidden]) .row', { hasText: '2 yards' }).count() === 1);
     await B.locator('.project-body:not([hidden]) [data-choose=done]').click();
     await shared('the computer does not know it is finished', () => A.locator('.project-body:not([hidden]) [data-over]').isVisible());

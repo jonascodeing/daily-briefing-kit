@@ -209,6 +209,7 @@ async function look(browser, m, html, n) {
         if (!await story.evaluate((s, to) => s.buckets.includes(to) && s.querySelector('.in-bucket').textContent, to)) throw new Error('it stays where it was');
         await page.evaluate(t => window.briefing.choices.change('moves', d => { delete d.map[t]; return d; }), t);
       });
+      if (!await page.locator('.places [data-place="projects"]').isVisible()) find(where, 'Projects is missing at the top');
       for (const place of ['mail', 'calendar']) if (await page.locator(`.places [data-place="${place}"]`).isVisible() !== chose(m, place)) find(where, `the ${place} page ${chose(m, place) ? 'is missing' : 'shows, though it is not read'}`);
       if (chose(m, 'mail')) {
       await press('the mail page', () => go('mail'));
