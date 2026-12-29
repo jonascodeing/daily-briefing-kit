@@ -32,6 +32,7 @@ import { scheduleFor } from './run-kind.mjs';
 import { buildUpdate } from './update-digest.mjs';
 import { SORT_FILE, readChoices, sortMail, sortText, wishesText } from './buckets.mjs';
 import { applyTicks, loadTicks, readTicks } from './ticks.mjs';
+import { BILLS_FILE, EVIDENCE as BILLS_EVIDENCE, LOOK_BACK_DIR, billLines, billsForPage, billsText, findBills, rememberBills, startBills } from './bills.mjs';
 import { keepRecord, readUpTo } from './done.mjs';
 import { isNew, projectLines, startProjects } from './projects.mjs';
 import { holds, isOwn, oldFiles, ownLines, putOff, takeLater, takeOwn } from './own.mjs';
@@ -913,7 +914,19 @@ const partOf = id => [...lastActions, ...pastActions].find(a => a.id === id) || 
 const projects = startProjects(assistantState.projects, ticks.projects, now, { parts: ticks.parts, threadOf: id => { const x = partOf(id); return x?.thread || x?.conversationKey || ''; } });
 console.log(`Projects: ${projects.list.filter(p => p.state === 'kept').length} kept, ${projects.list.filter(p => p.state === 'suggested').length} suggested`);
 const projectPart = projectLines(projects, cite, { now, full: !updating, wordsOf: id => partOf(id)?.text || partOf(id)?.subject || '' });
-const ownPart = ownLines(todos, { later: ticks.later, actions: [...lastActions, ...pastActions], projects: projects.list, about: scheduleISO, now });
+// ── Bills and subscriptions, for someone who switched them on (bills.mjs) ─────
+const bills = startBills(assistantState.bills, { docs: choices.docs, said: ticks.bills, now });
+let found = null;
+if (bills.on && !updating) {
+  const old = reads('mail') && !bills.looked ? loadConnectorMessages(fs.existsSync(LOOK_BACK_DIR) ? LOOK_BACK_DIR : undefined) : [];
+  if (old.length) bills.looking = todayISO; else delete bills.looking;
+  found = findBills(bills, reads('mail') ? dedupeMessages([...allMessages, ...old]) : [], { now });
+  found.first = old.length > 0;
+  fs.writeFileSync(BILLS_FILE, billsText(bills, found));
+  fs.writeFileSync(BILLS_EVIDENCE, JSON.stringify(found.evidence));
+}
+const billsPage = () => billsForPage(structuredClone(bills), { reads: mailboxes.map(a => a.email).join(' or ') || accounts[0]?.email || '', mail: reads('mail'), now });
+const ownPart = [...ownLines(todos, { later: ticks.later, actions: [...lastActions, ...pastActions], projects: projects.list, about: scheduleISO, now }), ...billLines(bills, { about: scheduleISO, now })];
 fs.writeFileSync('/tmp/threads.md', wishesText(choices) + buildDigest(conversations, {
   storylines: assistantState.storylines, lastBriefAt, now, invitations, lastActions, record, settled, projectPart, ownPart,
   onPage: {
@@ -936,6 +949,17 @@ if (toRead.length) {
   const outlook = toRead.filter(id => connectorMessages.some(m => m.uri === id)), gmail = toRead.filter(id => !outlook.includes(id));
   const where = id => { const a = connectorMessages.find(m => m.gmailThreadId === id)?.sourceAccount; return mailboxes.length > 1 && a ? `${id} (${a})` : id; };
   console.log(`READ IN FULL ${[gmail.length && `with get_thread: ${gmail.map(where).join(', ')}`, outlook.length && `with read_resource: ${outlook.join(', ')}`].filter(Boolean).join('; and ')}. Then save and run this step once more.`);
+}
+if (found) {
+  if (reads('mail') && !bills.looked && !found.first && (bills.tries || 0) < 3) {
+    bills.tries = (bills.tries || 0) + 1;
+    console.log('BILLS LOOK BACK: the page for bills is new, so look through a year of mail once: prompts/routine-prompt.md, "Bills and subscriptions", part 1.');
+  } else {
+    const some = found.open.slice(0, found.first ? 40 : 15), out = some.filter(x => x.uri), rest = some.filter(x => !x.uri && x.thread), where = x => mailboxes.length > 1 ? `${x.thread} (${x.account})` : x.thread;
+    if (some.length) console.log(`BILLS, THE AMOUNT IS FURTHER DOWN: open these too, all of them, ${[rest.length && `with get_thread: ${[...new Set(rest.map(where))].join(', ')}`, out.length && `with read_resource: ${out.map(x => x.uri).join(', ')}`].filter(Boolean).join('; and ')}. Then save and run this step once more.`);
+    if (found.count || bills.papers.length) console.log(`BILLS ${found.count} messages${bills.papers.length ? ` and ${bills.papers.length} photos` : ''}: read ${BILLS_FILE}, write /tmp/billed.json, run src/bills.mjs. See prompts/routine-prompt.md, "Bills and subscriptions"`);
+    else { console.log('BILLS: nothing new.'); if (bills.looking) { bills.looked = bills.looking; delete bills.looking; } }
+  }
 }
 if (updating) {
   const update = buildUpdate({ last: assistantState.lastBrief, conversations, texts: freshTexts, files: drive.files, upcoming, calendars: [...calendarsRead], lastActions, settled, projectPart, ownPart, started: projects.list.filter(isNew).length, alerts: assistantState.alerts, tagOf: cite.tagOf, about: chat => aboutSenders(chat, names), now });
@@ -1015,6 +1039,7 @@ const briefing = {
     // What is finished, each with how that is known. He can take it back on the page.
     done: record,
     projects,
+    bills: billsPage(),
     // What he put off, by id, and the tasks of his own that he has removed (own.mjs).
     later,
     ownGone,
@@ -1081,6 +1106,7 @@ fs.writeFileSync('/tmp/briefing-state-update.json', JSON.stringify({
   names,
   done: record,
   projects,
+  bills: rememberBills(bills, now),
   ownGone,
   textsAt: imessageStatus === 'fresh' ? imessageData.exportedAt || '' : '',
   boxesAt: Object.fromEntries(boxes.filter(b => b.data).map(b => [b.email, b.sentAt])),

@@ -14,7 +14,7 @@ import { CHOICES_FILE } from './buckets.mjs';
 import { reopen } from './done.mjs';
 
 /** What is kept, one document each: `choices/log-done` and so on, { from, list: [{ id, at, value }] }. */
-export const LOGS = ['done', 'undone', 'auto', 'aside', 'steps', 'dropped', 'projects', 'own', 'later', 'parts'];
+export const LOGS = ['done', 'undone', 'auto', 'aside', 'steps', 'dropped', 'projects', 'own', 'later', 'parts', 'bills'];
 
 const ms = iso => Date.parse(iso || '') || 0;
 
@@ -56,6 +56,8 @@ export function readTicks(log = {}) {
     // What he said to each suggested project (projects.mjs).
     projects: new Map(live('projects').map(([id, [choice]]) => [id, choice])),
     parts: new Map(live('parts').map(([id, [part]]) => [id, part])),
+    // What he changed, added or photographed on the page for bills (bills.mjs).
+    bills: new Map(live('bills').map(([id, [bill, at]]) => [id, { ...bill, on: Math.max(bill.on || 0, at) }])),
     moved: new Map(live('aside').map(([id, [put]]) => [id, { aside: put.aside, at: ms(put.at) }]))
   };
 }

@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LOOK_BACK_DIR } from './bills.mjs';
 import { CHOICES_FILE } from './buckets.mjs';
 import { addressesIn, canonAddress } from './continuity.mjs';
 import { fromMicrosoft } from './microsoft.mjs';
@@ -25,7 +26,7 @@ import { accounts, chose, outlookAccount, person, reads } from './person.mjs';
 const MAIL = process.env.CONNECTOR_MESSAGES_FILE || '/tmp/connector-personal';
 const CALENDAR = process.env.CONNECTOR_EVENTS_FILE || '/tmp/connector-calendar';
 const DRIVE = process.env.CONNECTOR_DRIVE_FILE || '/tmp/connector-drive';
-const FOLDER = { mail: MAIL, calendar: CALENDAR, drive: DRIVE };
+const FOLDER = { mail: MAIL, calendar: CALENDAR, drive: DRIVE, bills: LOOK_BACK_DIR };
 const HOURS = 2;
 const CHOICE = { mail: 'mail', calendar: 'calendar', drive: 'drive' }; // of what comes from Google
 const isMicrosoft = server => /microsoft|office_?365|\bm365|outlook/i.test(server);
@@ -80,6 +81,15 @@ export function resultsIn(jsonl, readFile) {
   return out;
 }
 
+/**
+ * Whether a search looks through old mail for bills (bills.mjs). What it finds is kept apart: a year
+ * of old mail would otherwise count as news in the briefing.
+ */
+export function isLookBack({ tool = '', input = {} } = {}, now = Date.now()) {
+  if (tool === 'outlook_email_search') return Object.values(input).some(v => { const at = /^\d{4}-\d\d-\d\d/.test(String(v)) && Date.parse(v); return at && now - at > 60 * 86400000; });
+  return /\bnewer_than:(?:4\d\dd|1y)\b/.test(String(input.query || ''));
+}
+
 /** The account a search was made in, if the call itself says so. */
 export function askedFor({ server = '', input = {} }, theirs) {
   const plain = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_');
@@ -115,7 +125,7 @@ function main() {
     files = fs.readdirSync(root, { recursive: true }).filter(f => f.endsWith('.jsonl')).map(f => path.join(root, f)).filter(f => fs.statSync(f).mtimeMs > since);
   } catch { /* reported below */ }
   const readFile = f => { try { return path.resolve(f).startsWith(root) ? fs.readFileSync(f, 'utf8') : ''; } catch { return ''; } };
-  const saved = { mail: 0, calendar: 0, drive: 0 }, from = new Map(), unknown = {};
+  const saved = { mail: 0, calendar: 0, drive: 0, bills: 0 }, from = new Map(), unknown = {};
   const came = (what, email) => { saved[what]++; from.set(`${what}:${email}`, (from.get(`${what}:${email}`) || 0) + 1); };
   const write = (what, name, data) => fs.writeFileSync(path.join(FOLDER[what], `${name}.json`), typeof data === 'string' ? data : JSON.stringify(data));
   const short = id => id.replace(/\W/g, '').slice(-16);
@@ -123,6 +133,11 @@ function main() {
   const theirs = accounts.filter(a => a.kind === 'google' && a.through === 'connection'), several = theirs.length > 1;
   let choices = null;
   const results = files.flatMap(f => resultsIn(fs.readFileSync(f, 'utf8'), readFile)).filter(x => x.at > since).sort((a, b) => a.at - b.at);
+
+  // A conversation opened in full goes where the search that named it went.
+  const old = new Set(), usual = new Set(), idsIn = text => [...String(text).matchAll(/"(?:id|threadId|uri|conversationId)"\s*:\s*"([^"]+)"/g)].map(x => x[1]);
+  for (const r of results) if (/search/.test(r.tool || '') && !r.drive) for (const id of idsIn(r.text)) (isLookBack(r) ? old : usual).add(id);
+  const forBills = r => isLookBack(r) || [r.input?.threadId, r.input?.thread_id, r.input?.id, r.input?.uri, r.input?.messageId].filter(Boolean).some(id => old.has(id) && !usual.has(id));
 
   const ways = new Map(), mail = [];
   for (const r of results) {
@@ -134,22 +149,24 @@ function main() {
       const got = outlookAccount && !r.failed && fromMicrosoft({ tool: r.tool, input: r.input, texts: r.texts, me: outlookAccount.email });
       if (!got || !outlookAccount.reads.includes(got.dir)) continue;
       if (got.unknown) { unknown[got.dir] = (unknown[got.dir] || 0) + 1; continue; }
-      write(got.dir, `microsoft-${short(r.id)}`, got.data);
-      came(got.dir, outlookAccount.email);
+      const dir = got.dir === 'mail' && forBills(r) ? 'bills' : got.dir;
+      write(dir, `microsoft-${short(r.id)}`, got.data);
+      came(dir, outlookAccount.email);
       continue;
     }
     const what = classify(r.text, r.id, r.drive);
     if (!what || !chose(CHOICE[what.dir])) continue; // what was not chosen is not used, however it got here
-    if (!several || what.dir === 'calendar') { write(what.dir, what.name, what.data || r.text); came(what.dir, theirs[0].email); continue; }
+    const to = what.dir === 'mail' && forBills(r) ? 'bills' : what.dir;
+    if (!several || what.dir === 'calendar') { write(to, what.name, what.data || r.text); came(to, theirs[0].email); continue; }
     const said = askedFor(r, theirs);
     if (what.dir === 'drive') { const a = said || theirs[0]; write('drive', what.name, { ...what.data, account: a.email }); came('drive', a.email); continue; }
     // Not every tool says which mailbox it looked in. What came the same way belongs together.
     const way = JSON.stringify([r.server, Object.entries(r.input || {}).filter(([k]) => /account|mailbox|user|profile|as$/i.test(k))]), data = JSON.parse(r.text);
     const threads = data.threads || [data];
     ways.set(way, [...(ways.get(way) || []), ...threads.map(t => ownerOf(t, theirs)).filter(o => o.email)]);
-    mail.push({ what, data, said, way });
+    mail.push({ what, data, said, way, to });
   }
-  for (const { what, data, said, way } of mail) {
+  for (const { what, data, said, way, to } of mail) {
     const owners = ways.get(way), count = new Map();
     for (const o of owners) count.set(o.email, (count.get(o.email) || 0) + 1);
     // Nearly all of it is one mailbox's, and only that one wrote: then this way of asking leads there, and the
@@ -159,11 +176,11 @@ function main() {
     const parts = new Map();
     for (const t of data.threads || [data]) { const email = whose(t); parts.set(email, [...(parts.get(email) || []), t]); }
     for (const [email, threads] of parts) {
-      write('mail', `${what.name}-${theirs.findIndex(a => a.email === email)}`, { ...(data.threads ? { threads } : threads[0]), sourceAccount: email });
-      came('mail', email);
+      write(to, `${what.name}-${theirs.findIndex(a => a.email === email)}`, { ...(data.threads ? { threads } : threads[0]), sourceAccount: email });
+      came(to, email);
     }
   }
-  console.log(`Saved ${saved.mail} mail and ${saved.calendar} calendar results${reads('drive') ? `, and ${saved.drive} lists of files` : ''}`);
+  console.log(`Saved ${saved.mail} mail and ${saved.calendar} calendar results${reads('drive') ? `, and ${saved.drive} lists of files` : ''}${saved.bills ? `, and ${saved.bills} of older mail for the bills` : ''}`);
   if (choices) {
     fs.mkdirSync(path.dirname(CHOICES_FILE), { recursive: true });
     fs.writeFileSync(CHOICES_FILE, JSON.stringify(choices));

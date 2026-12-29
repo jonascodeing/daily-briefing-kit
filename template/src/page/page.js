@@ -645,8 +645,9 @@
   var TRASH = 'briefing.files.trash.v1', assets = window.claude && window.claude.use ? Promise.resolve(window.claude.use('assets')).catch(function () { return null; }) : Promise.resolve(null), fileBox = makeFileBox(assets);
   assets.then(function (box) { byId('own-file-pick').hidden = byId('own-file-note').hidden = !box; more.textContent = box ? 'Add a time, notes, a link or a photo' : 'Add a time, notes or a link'; });
   function filesInUse() {
-    var tasks = ownTasks();
-    return [].concat.apply([], Object.keys(tasks).map(function (id) { return (tasks[id].files || []).map(function (f) { return f.id; }); }));
+    var tasks = ownTasks(), bills = read('briefing.bills.v1'), gone = given.old || [];
+    var ofBills = [].concat.apply(given.billFiles || [], Object.keys(bills).map(function (id) { return bills[id].state === 'no' ? [] : (bills[id].files || []).map(function (f) { return f.id; }); })).filter(function (id) { return gone.indexOf(id) < 0; });
+    return [].concat.apply(ofBills, Object.keys(tasks).map(function (id) { return (tasks[id].files || []).map(function (f) { return f.id; }); }));
   }
   /** Files he took off again, or whose task is long gone: a day later, so that Undo still works. */
   function sweep() {
@@ -874,6 +875,11 @@
   window.briefing = {
     shelf: shelf, narrow: narrow, page: addPage, open: openPage, show: showSheet,
     say: function (text, label, fn) { window.toast(text + (label ? ' ' : ''), label, fn); },
+    /** Photos and files kept with the page. What nothing holds a day later is removed again. */
+    files: { ready: assets, take: function (file) { return fileBox.take(file).then(function (f) { if (!f.problem) { var trash = read(TRASH); trash[f.id] = Date.now(); keep(TRASH, trash); } return f; }); } },
+    /** Put a task on his list from another place of the page, or take it off again. */
+    addTask: function (id, t) { var store = read(OWN), now = Date.now(); store[id] = entry(allOf(t), now, Math.max(now, store[id] ? store[id].on + 1 : 0)); keep(OWN, store); drawAll(); },
+    dropTask: function (id) { var store = read(OWN); if (!id || !store[id]) return; store[id] = { gone: true, on: Math.max(Date.now(), store[id].on + 1) }; keep(OWN, store); drawAll(); },
     timeWords: function (at) { return new Date(at).toLocaleTimeString('en-US', { timeZone: '{{TIME_ZONE}}', hour: 'numeric', minute: '2-digit' }); },
     dayWords: function (at) {
       var d = localDay(new Date(at));
@@ -1336,7 +1342,7 @@
   var ticks = makeTickSync({
     db: window.claude && window.claude.use ? window.claude.use('db') : null, storage: shelf,
     now: function () { return Date.now(); },
-    changed: function () { drawOwn(); drawProjects(); redraw(); drawSteps(); hideDropped(); drawPlans(); follow(); },
+    changed: function () { if (window.briefing.redraw) window.briefing.redraw(); drawOwn(); drawProjects(); redraw(); drawSteps(); hideDropped(); drawPlans(); follow(); },
     tell: function (state) {
       if (state !== 'saving') { shared = state; drawProjects(); }
       share.hidden = false;

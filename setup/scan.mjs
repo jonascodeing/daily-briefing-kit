@@ -42,7 +42,7 @@ const STORIES = [
 const calendar = (me, events) => ({ summary: me, events });
 
 const MORNINGS = [
-  { name: 'a busy day, 150 mails', who: maria, mail: () => inbox(maria.email, { seed }), events: () => days(maria.email), maker: { name: 'Ana’s son Robin', support: 'https://ko-fi.com/example', contact: 'robin@example.com' }, choices: { buckets: { list: BUCKETS }, page: { welcomed: '2026-01-05T08:00:00Z' } } },
+  { name: 'a busy day, 150 mails', bills: true, who: maria, mail: () => inbox(maria.email, { seed }), events: () => days(maria.email), maker: { name: 'Ana’s son Robin', support: 'https://ko-fi.com/example', contact: 'robin@example.com' }, choices: { buckets: { list: BUCKETS }, page: { welcomed: '2026-01-05T08:00:00Z' } } },
   { name: 'an empty mailbox', who: { name: 'José', email: 'jose@school.example', timezone: 'Asia/Kolkata' }, mail: () => [], events: () => [], choices: {} },
   { name: 'odd mail, texts and files', texts: oddTexts, files: oddFiles, who: { ...maria, timezone: 'Pacific/Auckland', sources: ['mail', 'calendar', 'drive', 'texts'] }, mail: () => oddMail(maria.email), events: () => oddDays(), choices: { buckets: { list: [{ name: '</script><b>x' }, { name: 'x'.repeat(90), from: ['@example.com', 'nonsense', null] }, null, 'text'] }, moves: { map: { '0dd1': { to: 'gone', at: 'never' }, '0dd4': null } }, wishes: { always: '</script>', never: 7 }, page: null } },
   { name: 'odd mail among ordinary mail', who: { ...maria, timezone: 'America/Los_Angeles' }, mail: () => [...inbox(maria.email, { seed: seed + 1, perDay: 40 }), ...oddMail(maria.email)], events: () => [...days(maria.email), ...oddDays()], choices: null },
@@ -69,7 +69,7 @@ function play(m) {
     for (const update of [false, true]) {
       if (update) freshStart(shop);
       if (m.texts) shop.sendTexts(m.texts());
-      shop.received([...searches(mail), calendar(m.who.email, events), ...(m.files ? [{ asked: "modifiedTime > 'x'", files: m.files() }, { asked: "followUp = 'actionitems'", files: m.files().slice(0, 3) }, { asked: 'nothing' }] : []), ...outlook], m.choices);
+      shop.received([...searches(mail), calendar(m.who.email, events), ...(m.files ? [{ asked: "modifiedTime > 'x'", files: m.files() }, { asked: "followUp = 'actionitems'", files: m.files().slice(0, 3) }, { asked: 'nothing' }] : []), ...outlook], m.bills ? { ...m.choices, bills: { on: true } } : m.choices);
       step('saving what was read', () => shop.node('save-connector-results', '--fresh'));
       const log = step('gathering', () => shop.node('run-full-briefing', ...(update ? ['--update'] : [])));
       const bad = log.match(/^.*(?:\bNaN\b|undefined|\[object Object\]|Invalid Date).*$/m);
@@ -253,6 +253,20 @@ async function look(browser, m, html, n) {
         await go('calendar'); await check('the calendar page');
         for (const look of ['week', 'list']) { await page.click(`[data-look="${look}"]`); await check(`the calendar, ${look}`); }
         await page.click('#cal-state .kit-btn'); await page.waitForFunction(() => /cannot be reached from this page yet/.test(document.getElementById('cal-state').innerText)); await check('the calendar without a connection');
+      });
+      await press('the bills page', async () => {
+        await go('bills'); await check('the bills page');
+        if (await page.locator('#bills-off').isVisible()) { if (m.bills) throw new Error('it is off, though it was switched on'); await page.click('#bills-off [data-bill-on]'); await page.waitForFunction(() => window.STORE['choices/bills']?.on === true); }
+        else if (!m.bills) throw new Error('it is on, though nobody switched it on');
+        await check('the bills page, switched on');
+        await page.click('.bill-tools-top [data-bill-add]'); await check('the form for a bill');
+        await page.fill('#bill-form [name=name]', 'Fence <b>'); await page.fill('#bill-form [name=amount]', '42,50'); await page.selectOption('#bill-form [name=pays]', 'me');
+        await page.fill('#bill-form [name=next]', new Intl.DateTimeFormat('en-CA', { timeZone: m.who.timezone }).format(Date.now() + 3 * 864e5)); await page.click('#bill-form [type=submit]');
+        const row = page.locator('#bill-bills .bill', { hasText: 'Fence <b>' });
+        if (!/\$42\.50/.test(await row.innerText())) throw new Error('the bill that was typed in does not show');
+        await page.locator('#bill-pay .look', { hasText: 'Fence <b>' }).getByText('I’ve paid it').click();
+        if (!/Paid /.test(await row.innerText())) throw new Error('it does not show as paid');
+        await check('the bills page with a bill'); await page.click('.bill-tools-top [data-bill-paper]'); await check('the form for a paper bill'); await page.keyboard.press('Escape');
       });
       await press('the task page', async () => { await go('tasks'); await check('the task page'); });
       await press('the search', async () => { await go('search'); await page.fill('#find-all', 'fence'); await check('the search'); if (!await page.locator('.hit').count()) throw new Error('it does not find the fence'); });

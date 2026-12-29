@@ -7,6 +7,7 @@
  * analysis step can group and reword things but cannot lose them. A message that asks
  * him nothing (asks.mjs) gets its row under "Set aside", with the reason.
  */
+import { dueDays } from './bills.mjs';
 import { quietReason } from './asks.mjs';
 import { eventKey } from './refs.mjs';
 import { openAs, gmailThreadUrl } from './home-account.mjs';
@@ -151,6 +152,9 @@ export function buildWeek(briefing, personal = '') {
   }
   for (const step of brief?.extraSteps || []) deadline(step.due, step.text, [], step.account);
   for (const t of ownTasks(sections, meta.date)) if (t.due && !t.doneAt && !(t.until > meta.date)) deadline({ date: t.due, time: t.time || '' }, t.text, [], personal);
+
+  // Bills he pays himself, unless they stand in the calendar already.
+  for (const b of dueDays(sections.bills, base, days.at(-1).date)) if (!on(b.date).entries.some(e => e.title.toLowerCase().includes(b.name.toLowerCase()))) deadline({ date: b.date }, b.title, [], personal);
 
   for (const d of days) d.entries.sort((a, b) => a.sort.localeCompare(b.sort));
   return days;

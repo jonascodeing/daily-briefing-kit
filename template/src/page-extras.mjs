@@ -4,6 +4,7 @@
  * who makes it, with a way to support that. What they do in the browser is in page/choices.js, mail.js, filter.js, cal-live.js,
  * calendar.js, start.js and talk.js.
  */
+import { GROUPS } from './billers.mjs';
 import { gmailThreadUrl, openAs } from './home-account.mjs';
 import { maker } from './maker.mjs';
 import { accountOf, chose, mailboxes, reads, version } from './person.mjs';
@@ -65,6 +66,99 @@ export const mailPage = () => `
   </div>
 </div>`;
 
+const OFTEN = [['month', 'Every month'], ['quarter', 'Every 3 months'], ['half', 'Every 6 months'], ['year', 'Every year'], ['week', 'Every week'], ['once', 'Just once']];
+const options = list => list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+const pickFile = (id, words, more) => `<label class="check pick-file" id="${id}"><span>${words}</span><input type="file" class="vh" ${more}></label>`;
+
+/** The bills and subscriptions at #bills, drawn by page/bills.js from `sections.bills`. Off until it is switched on. */
+export const billsPage = bills => !bills ? '' : `
+<div class="view" id="bills-page" data-view="bills" hidden>
+<div id="bills-off"${bills.on ? ' hidden' : ''}><div class="band"><div class="wrap">
+    <div class="bottom-line"><p>Bills and subscriptions</p><h2>All of them in one place: what each one costs, when it is due, and a button to its account page.</h2></div>
+  </div></div>
+  <div class="wrap body bills-ask">
+    <h3>This is off until you turn it on</h3>
+    <ul class="safety">
+      ${bills.mail ? '<li>Your next daily briefing then looks through about a year of your email, once, for bills and receipts and nothing else. After that it looks at new mail only.</li>' : '<li>You did not choose email, so nothing is looked up. You type your bills in, or take a photo of them.</li>'}
+      <li>Paper bills fit in too: take a photo, or type them in.</li>
+      <li>It pays nothing and cancels nothing. It never signs in to a company or a bank, and never asks for a password.</li>
+    </ul>
+    <div class="look-do"><button type="button" class="kit-btn" data-bill-on>Turn it on</button><button type="button" class="link-btn" id="bills-hide">No thanks, hide this</button></div>
+  </div></div>
+<div id="bills-on"${bills.on ? '' : ' hidden'}><div class="band"><div class="wrap">
+    <div class="bottom-line"><p>Bills and subscriptions</p><h2 id="bills-line" tabindex="-1"></h2><p id="bill-soon" hidden></p>
+      <div class="bill-jump"><button type="button" class="link-btn" data-bill-jump="bill-subs">All subscriptions</button><button type="button" class="link-btn" data-bill-jump="bill-bills">All bills</button><button type="button" class="link-btn" data-bill-paper>Add a paper bill</button><button type="button" class="link-btn" data-bill-ways>Is one missing?</button></div></div>
+    <dl id="bill-sums"></dl>
+    <div id="bill-month"><h3 class="band-name">The next 30 days</h3><div class="bill-strip" tabindex="0" role="group" aria-label="The next 30 days"><div id="bill-days"></div></div></div>
+  </div></div>
+  <div class="wrap body">
+    <div class="bill-first">
+      <section class="group" id="bill-turn"><div class="group-top"><h2><span class="gold">Your turn</span></h2></div><ul class="looks" id="bill-pay"></ul></section>
+      <section class="group" id="bill-look"><div class="group-top"><h2>Worth a look</h2></div><ul class="looks" id="bill-looks"></ul><button type="button" class="link-btn" id="bill-more" hidden></button></section>
+    </div>
+    <div class="bill-lists">
+      <div class="bill-tools-top"><button type="button" class="kit-btn" data-bill-paper>Add a paper bill</button><button type="button" class="plain" data-bill-add>Type one in</button><label>Sort by <select id="bill-sort"><option value="next">Next date</option><option value="cost">What it costs</option><option value="name">Name</option></select></label></div>
+      <section class="group"><div class="group-top"><h2>Subscriptions</h2><span class="small" id="bill-subs-sum"></span></div><ul id="bill-subs"></ul></section>
+      <section class="group"><div class="group-top"><h2>Bills</h2><span class="small" id="bill-bills-sum"></span></div><ul id="bill-bills"></ul></section>
+      <details id="bill-ended"><summary id="bill-ended-name"></summary><ul id="bill-ended-list"></ul></details>
+      <section class="group" id="bill-year" hidden><div class="group-top"><h2 id="bill-year-name"></h2><div class="pick" id="bill-years" role="group" aria-label="Which year"></div></div>
+        <p class="bill-year-sum" id="bill-year-sum"></p>
+        <table><thead><tr><th>Company</th><th>Payments</th><th>In all</th></tr></thead><tbody id="bill-year-rows"></tbody></table>
+        <div class="bill-tools"><button type="button" class="link-btn" id="bill-year-more" hidden></button><button type="button" class="check" id="bill-year-copy">Copy the list for a spreadsheet</button></div>
+        <p class="small" id="bill-year-says"></p></section>
+    </div>
+    <aside class="bill-aside">
+      <section id="bill-where"><h3>Where it goes in a month</h3><ul id="bill-groups"></ul><p class="small" id="bill-group-says" role="status"></p></section>
+      <section class="bill-missing"><h3>Is one missing?</h3><p>Some companies never send the bill by email. There are four ways to have it here anyway.</p><button type="button" class="check" data-bill-ways>Show me how</button></section>
+    </aside>
+  </div></div>
+</div>
+<dialog id="bill-sheet" class="sheet" aria-labelledby="bill-sheet-name"><h2 id="bill-sheet-name" tabindex="-1"></h2>
+  <datalist id="bill-known">${bills.known.map(k => `<option value="${esc(k[0])}">`).join('')}</datalist>
+  <form id="bill-form" novalidate>
+    <label class="big"><span>Company</span><input type="text" name="name" maxlength="60" list="bill-known" autocomplete="off"></label>
+    <div class="two"><label class="big"><span>How much?</span><input type="text" name="amount" inputmode="decimal" placeholder="$" autocomplete="off"></label>
+    <label class="big"><span>How often?</span><select name="every">${options([...OFTEN, ['', 'Not known yet']])}</select></label></div>
+    <label class="tickbox"><input type="checkbox" name="varies"><span>It is a different amount each time</span></label>
+    <div class="two"><label class="big"><span>Next on</span><input type="date" name="next"></label>
+    <label class="big"><span>Who pays it?</span><select name="pays">${options([['auto', 'It comes off by itself'], ['me', 'I pay it myself'], ['', 'Not known yet']])}</select></label></div>
+    <div class="two"><label class="big"><span>What is it?</span><select name="kind"><option value="bill">A bill</option><option value="sub">A subscription</option></select></label>
+    <label class="big"><span>What is it for?</span><select name="group">${options(GROUPS.map(g => [g, g]))}</select></label></div>
+    <label class="big"><span>Its account page</span><input type="text" name="url" inputmode="url" placeholder="Not needed" autocomplete="off"></label>
+    <p class="saved" id="bill-form-says" role="status"></p>
+    <div class="sheet-do"><button type="submit" class="kit-btn">Save</button><button type="button" class="plain" data-bill-close>Cancel</button></div>
+  </form>
+  <form id="bill-paper" novalidate hidden>
+    <div id="bill-photo-part">
+      <div class="bill-shoot">${pickFile('bill-shoot', 'Take a photo', 'accept="image/*" capture="environment"')}${pickFile('bill-choose', 'Choose a photo or PDF', 'accept="image/*,application/pdf" multiple')}</div>
+      <ul id="bill-photos" class="own-files"></ul>
+      <fieldset class="bill-what"><legend>What is it?</legend><label class="tickbox"><input type="radio" name="what" value="bill" checked><span>One bill</span></label><label class="tickbox"><input type="radio" name="what" value="statement"><span>A statement from my bank or card</span></label></fieldset>
+    </div>
+    <p id="bill-no-photo" hidden>Photos cannot be kept here just now, so type in what the bill says.</p>
+    <div id="bill-paper-one">
+      <p class="small">With a photo you can leave the rest empty. Your next daily briefing reads it and fills it in, and then asks you whether it is right.</p>
+      <label class="big"><span>Company</span><input type="text" name="name" maxlength="60" list="bill-known" autocomplete="off"></label>
+      <div class="two"><label class="big"><span>How much?</span><input type="text" name="amount" inputmode="decimal" placeholder="$" autocomplete="off"></label>
+      <label class="big"><span>Pay by</span><input type="date" name="next"></label></div>
+      <label class="big"><span>How often does it come?</span><select name="every">${options([['', 'Not sure'], ['once', 'Just this once'], ...OFTEN.filter(o => !['once', 'week'].includes(o[0]))])}</select></label>
+    </div>
+    <p class="small" id="bill-paper-many" hidden>Your next daily briefing looks for charges that seem to be a bill or a subscription, and asks you about each one. The statement is removed from this page after that.</p>
+    <p class="saved" id="bill-paper-says" role="status"></p>
+    <div class="sheet-do"><button type="submit" class="kit-btn">Save</button><button type="button" class="plain" data-bill-close>Cancel</button></div>
+  </form>
+  <div id="bill-ways">
+    <ol>
+      ${bills.mail ? `<li><h3>Have them email you</h3><p id="bill-way-mail"></p><p><a class="check" id="bill-way-open" target="_blank" rel="noopener" hidden></a></p></li>
+      <li><h3>Let your bank tell you</h3><p>This one catches everything, also what you forgot about. In your bank’s app, open Alerts and have it email you about every charge. You do it once for each card. From then on, everything that repeats shows up here.</p></li>` : '<li hidden><p id="bill-way-mail"></p><a id="bill-way-open"></a></li>'}
+      <li><h3>Show it to Claude</h3><p>A photo of the bill, or a statement from your bank. One statement often shows all of them.</p><p><button type="button" class="check" data-bill-paper>Add a photo or PDF</button></p></li>
+      <li><h3>Type it in once</h3><p>Then this page reminds you each time, and asks for the amount if it changes.</p><p><button type="button" class="check" data-bill-type>Type it in</button></p></li>
+    </ol>
+    <p class="small">Your briefing never signs in to a company or a bank for you, and never asks for a password.</p>
+    <div class="sheet-do"><button type="button" class="plain" data-bill-close>Close</button></div>
+  </div>
+</dialog>
+<script type="application/json" id="bills-data">${JSON.stringify(bills).replace(/</g, '\\u003c')}</script>`;
+
 const pickFrom = (attr, label, list) => `<div class="pick" role="group" aria-label="${label}">${list.map(([id, t], i) => `<button type="button" data-${attr}="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`;
 const when = (id, label) => `<div class="event-span"><label><span>${label}</span><input type="date" id="event-${id}" min="1970-01-01" max="2200-12-31"></label><label><span class="hush">${label} at</span><input type="time" id="event-t${id === 'from' ? 0 : 1}"></label></div>`;
 
@@ -86,7 +180,7 @@ export const calendarPage = () => `
     <label class="tickbox"><input type="checkbox" id="event-allday"><span>All day</span></label>
     ${when('from', 'Starts')}${when('to', 'Ends')}
     <div id="event-new-only"><label class="big"><span>Calendar</span><select id="event-cal"></select></label>
-      <label class="big"><span>Repeats</span><select id="event-repeat"><option value="">Does not repeat</option><option value="day">Every day</option><option value="week">Every week</option><option value="two">Every two weeks</option><option value="month">Every month</option><option value="year">Every year</option></select></label></div>
+      <label class="big"><span>Repeats</span><select id="event-repeat"><option value="">Does not repeat</option><option value="day">Every day</option><option value="week">Every week</option><option value="two">Every two weeks</option><option value="month">Every month</option><option value="quarter">Every 3 months</option><option value="half">Every 6 months</option><option value="year">Every year</option></select></label></div>
     <label class="big"><span>Place</span><input type="text" id="event-place" maxlength="1000" autocomplete="off"></label>
     <label class="big"><span>Notes</span><textarea id="event-notes" rows="3" maxlength="8000"></textarea></label>
   </fieldset>
@@ -110,6 +204,7 @@ export const startPage = () => `
         ${reads('mail') ? `<dt>Mail</dt><dd>Every message, sorted into buckets that you choose, under “Buckets” here.</dd>
         <dt>One bucket at a time</dt><dd>Press a bucket above the stories, and the page shows only what belongs to it. Press “All” to see everything again.</dd>` : ''}
         ${chose('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. Add, move and delete things there, and your phone shows it too.</dd>' : reads('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. You change it in Outlook.</dd>' : ''}
+        <dt>Bills</dt><dd>What you pay, when it is due, and the way to each account page. Off until you turn it on, under “Bills” or under “What it reads” here.</dd>
         <dt>Search</dt><dd>Looks through everything on this page, and through earlier briefings.</dd>
       </dl>
       <p>What you tick and add is the same on your phone and your computer, and your next briefing goes by it.</p>
@@ -119,7 +214,8 @@ export const startPage = () => `
       <h3>You choose what it reads</h3>
       <p>What is switched off, your briefing does not read.</p>
       <ul class="reads">${SOURCES.map(s => `<li${chose(s.id) ? ' class="on"' : ''}><h4>${s.name} <span>${chose(s.id) ? 'On' : 'Off'}</span></h4><p>${s.reads}</p><p>${s.use}</p><p><b>${s.safe}</b></p>${s.needs ? `<p class="small">${s.needs}</p>` : ''}</li>`).join('')}</ul>
-      <p>To switch something on or off, open claude.ai/code, choose “daily-briefing” and write, for example: “${chose('drive') ? 'Stop reading my Google Drive' : 'Read my Google Drive too'}.” Claude does the rest and says what to press.</p>
+      <ul class="reads"><li id="bills-switch"><h4>Bills and subscriptions <span>Off</span></h4><p>${reads('mail') ? 'Bills and receipts in your email: about a year of them once, and then the new ones.' : 'Only what you type in or photograph yourself.'}</p><p>A page that shows what you pay, when it is due, and the way to each account page.</p><p><b>It pays nothing, cancels nothing and signs in nowhere.</b></p><p><button type="button" class="check" id="bills-turn">Turn it on</button></p><p class="small" id="bills-turn-says" role="status"></p></li></ul>
+      <p>To switch one of the others on or off, open claude.ai/code, choose “daily-briefing” and write, for example: “${chose('drive') ? 'Stop reading my Google Drive' : 'Read my Google Drive too'}.” Claude does the rest and says what to press.</p>
       <h3>How it is kept safe</h3>
       <ul class="safety">${SAFETY.map(s => `<li>${s}</li>`).join('')}</ul>
     </div>
