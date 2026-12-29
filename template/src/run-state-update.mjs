@@ -230,6 +230,8 @@ const updatedState = {
   done: updateData.done || currentState.done || [],
   // What he keeps as a project, what was suggested, and what he said no to (projects.mjs).
   projects: updateData.projects || currentState.projects,
+  // His bills and subscriptions, for as long as that is switched on (bills.mjs).
+  bills: updateData.bills || currentState.bills,
   // Tasks of his own that he removed, so that no old copy of the page brings one back (own.mjs).
   ownGone: updateData.ownGone || currentState.ownGone || [],
   // The finished brief and the calendar it was written on, for an update to build on.

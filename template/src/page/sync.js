@@ -25,7 +25,7 @@ function makeTickSync(env) {
     done: 'briefing.tasks.done.v1', undone: 'briefing.tasks.undone.v1', auto: 'briefing.tasks.auto.v1',
     aside: 'briefing.tasks.aside.v1', steps: 'briefing.kit.steps.v1', dropped: 'briefing.proposals.dismissed.v1',
     projects: 'briefing.projects.v1', own: 'briefing.tasks.own.v1', later: 'briefing.tasks.later.v1',
-    parts: 'briefing.projects.parts.v1'
+    parts: 'briefing.projects.parts.v1', bills: 'briefing.bills.v1'
   };
   var NAMES = Object.keys(STORES);
   var KEEP = 45 * 86400000; // as long as an open task lives
@@ -58,7 +58,7 @@ function makeTickSync(env) {
         // later than what it changes, even where the other device's clock runs ahead.
         var at = old ? Math.max(now, old[1] + 1) : madeAt(is[id]);
         if (past([is[id], at], now)) {
-          if (!first || ['own', 'projects', 'parts'].indexOf(s) < 0 || is[id].gone) return;
+          if (!first || ['own', 'projects', 'parts', 'bills'].indexOf(s) < 0 || is[id].gone) return;
           at = now;
         }
         was[id] = [is[id], at];

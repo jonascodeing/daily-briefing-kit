@@ -239,7 +239,7 @@
     return d.allDay ? { startTime: d.from + 'T00:00:00', endTime: addDays(d.to, 1) + 'T00:00:00', allDay: true, timeZone: TZ }
       : { startTime: d.from + 'T' + d.t0 + ':00', endTime: d.to + 'T' + d.t1 + ':00', timeZone: TZ };
   }
-  var RULE = { day: 'RRULE:FREQ=DAILY', week: 'RRULE:FREQ=WEEKLY', two: 'RRULE:FREQ=WEEKLY;INTERVAL=2', month: 'RRULE:FREQ=MONTHLY', year: 'RRULE:FREQ=YEARLY' };
+  var RULE = { day: 'RRULE:FREQ=DAILY', week: 'RRULE:FREQ=WEEKLY', two: 'RRULE:FREQ=WEEKLY;INTERVAL=2', month: 'RRULE:FREQ=MONTHLY', quarter: 'RRULE:FREQ=MONTHLY;INTERVAL=3', half: 'RRULE:FREQ=MONTHLY;INTERVAL=6', year: 'RRULE:FREQ=YEARLY' };
   K.add = function (d) {
     var input = Object.assign({ summary: d.title }, span(d));
     if (d.cal && d.cal !== 'primary') input.calendarId = d.cal;

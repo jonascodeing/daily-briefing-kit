@@ -64,11 +64,26 @@
     x.appendChild(what);
     return x;
   }
+  /** Bills due on a day (bills.js). They are not in the calendar itself: pressing one opens it on their own page. */
+  function dues(date) {
+    var there = K.on(date).map(function (e) { return String(e.title || '').toLowerCase(); });
+    // One that he put in the calendar himself shows once.
+    return (B.billsOn ? B.billsOn(date) : []).filter(function (b) { return !there.some(function (t) { return t.indexOf(b.name.toLowerCase()) >= 0; }); });
+  }
+  function due(b, date, small) {
+    var x = button(small ? 'cal-ev' : 'cal-row', '', function (ev) { ev.stopPropagation(); B.showBill(b.id); });
+    x.style.setProperty('--c', b.me ? 'var(--gold)' : 'var(--hair)'); x.setAttribute('data-f', 'b' + b.id + date);
+    if (small) { x.textContent = b.title; x.title = b.title + ', ' + b.small; return x; }
+    x.appendChild(el('span', 'when', 'Bill'));
+    var what = el('span', 'what'); what.appendChild(el('b', '', b.title)); what.appendChild(el('span', 'small', b.small)); x.appendChild(what);
+    return x;
+  }
   function dayList(date, heading, bare) {
     var box = el('section', 'cal-list'), list = K.on(date), h = el('h3', date === K.today() ? 'today' : '', (date === K.today() ? 'Today, ' : '') + heading);
     box.appendChild(h);
     list.forEach(function (e) { box.appendChild(row(e, date)); });
-    if (!list.length && !bare) box.appendChild(el('p', 'small', 'Nothing here.'));
+    var bills = dues(date); bills.forEach(function (b) { box.appendChild(due(b, date)); });
+    if (!list.length && !bills.length && !bare) box.appendChild(el('p', 'small', 'Nothing here.'));
     return box;
   }
 
@@ -85,14 +100,15 @@
     var list = K.on(date), box = el('div', 'cal-cell' + (date.slice(0, 7) !== at.slice(0, 7) ? ' other' : '') + (date === picked ? ' picked' : '') + (date === today ? ' today' : '')); box.setAttribute('data-date', date);
     var pick = function () { picked = date; draw(); if (!wide.matches) byId('cal-picked').scrollIntoView({ block: 'nearest' }); };
     var n = button('cal-n', String(+date.slice(8)), pick);
-    n.setAttribute('aria-label', long(date) + (list.length ? ', ' + list.length + (list.length === 1 ? ' event' : ' events') : '')); n.setAttribute('aria-pressed', String(date === picked)); n.setAttribute('data-f', 'n' + date);
+    n.setAttribute('aria-label', long(date) + (list.length ? ', ' + list.length + (list.length === 1 ? ' event' : ' events') : '') + (dues(date).length ? ', ' + dues(date).length + (dues(date).length === 1 ? ' bill' : ' bills') : '')); n.setAttribute('aria-pressed', String(date === picked)); n.setAttribute('data-f', 'n' + date);
     box.appendChild(n);
     var dots = el('span', 'cal-dots'); dots.setAttribute('aria-hidden', 'true');
     list.slice(0, 4).forEach(function (e) { var o = el('i'); o.style.background = colour(e); dots.appendChild(o); });
     box.appendChild(dots);
-    var room = list.length > 4 ? 3 : 4;
-    list.slice(0, room).forEach(function (e) { box.appendChild(chip(e, date)); });
-    if (list.length > room) box.appendChild(button('cal-more', 'and ' + (list.length - room) + ' more', pick));
+    var bills = dues(date), n_ = list.length + bills.length, room = n_ > 4 ? 3 : 4;
+    bills.slice(0, Math.max(0, 4 - list.length)).forEach(function (b) { var o = el('i'); o.style.background = b.me ? 'var(--gold)' : 'var(--line)'; dots.appendChild(o); });
+    list.map(function (e) { return chip(e, date); }).concat(bills.map(function (b) { return due(b, date, true); })).slice(0, room).forEach(function (x) { box.appendChild(x); });
+    if (n_ > room) box.appendChild(button('cal-more', 'and ' + (n_ - room) + ' more', pick));
     box.addEventListener('click', function (ev) { if (ev.target === box || ev.target === dots) pick(); });
     onDrop(box, function (e) { return { date: date }; });
     return box;
@@ -122,6 +138,7 @@
       var c = el('div', 'cal-top' + (date === today ? ' today' : '')), h = button('cal-n', K.said(date, { weekday: 'short' }) + ' ' + +date.slice(8), function () { fresh(date); });
       h.setAttribute('aria-label', 'Add an event on ' + long(date)); h.setAttribute('data-f', 'h' + date); c.appendChild(h);
       K.on(date).filter(function (e) { return e.allDay; }).forEach(function (e) { c.appendChild(chip(e, date)); });
+      dues(date).forEach(function (b) { c.appendChild(due(b, date, true)); });
       onDrop(c, function (e) { return e.allDay ? { date: date } : null; });
       head.appendChild(c);
     });
@@ -146,7 +163,7 @@
   }
   function list() {
     var s = span(), any = false;
-    for (var d = s[0]; d <= s[1]; d = K.addDays(d, 1)) if (K.on(d).length) { any = true; view.appendChild(dayList(d, long(d), true)); }
+    for (var d = s[0]; d <= s[1]; d = K.addDays(d, 1)) if (K.on(d).length || dues(d).length) { any = true; view.appendChild(dayList(d, long(d), true)); }
     if (!any) view.appendChild(el('p', 'cal-none', 'Nothing in these 30 days.'));
   }
 
@@ -329,7 +346,7 @@
     byId('event-fields').hidden = false; byId('event-new-only').hidden = false; save.hidden = false; drop.hidden = true; byId('event-close').textContent = 'Cancel';
     F.cal.textContent = '';
     K.calendars.filter(function (c) { return c.write; }).forEach(function (c) { var o = el('option', '', c.name); o.value = c.id; F.cal.appendChild(o); });
-    F.cal.parentNode.hidden = F.cal.options.length < 2; F.repeat.value = '';
+    F.cal.parentNode.hidden = F.cal.options.length < 2; F.repeat.value = (d && d.repeat) || '';
     hold(false, K.state === 'live' ? '' : 'When you press Save, Claude may ask if this page may use your calendar. Choose “Allow”.');
     fill(here.d);
     if (!sheet.open) sheet.showModal();
@@ -457,6 +474,8 @@
     } catch (e) { return null; }
   }
 
+  // The form for a new event, filled in, for another part of the page. Only where the calendar can be written to.
+  if (K.google) B.newEvent = function (d) { if (byId('toast')) byId('toast').classList.remove('is-on'); fresh(d.from, null, Object.assign({}, d, { t0: '09:00', t1: '10:00' })); };
   B.page('calendar', page, function () { byId('cal-state').removeAttribute('data-now'); draw(); if (K.state === 'live' || (K.wasLive() && K.state === 'morning')) look(false); });
   page.addEventListener('close', function () { if (sheet.open && !busy) sheet.close(); });
   K.watch(draw); C.watch(function () { draw(); if (C.state !== 'waiting' && K.wasLive() && K.state === 'morning') look(false); });

@@ -105,6 +105,19 @@ once, a clock that is wrong, a store that is full.
 The line at the foot of the page, `maker` with the button for `support` under it (`madeBy()`), is always there
 if one of the two is filled in. The page never asks for money in any other way.
 
+## Bills and subscriptions
+
+Off for everyone until they switch it on, on the page (`choices/bills`). The first daily run after that searches about a year of
+mail for bills and receipts, once (`BILLS LOOK BACK`); after that only new mail counts, and an update reads none. `src/bill-mail.mjs` says what
+one email shows: an amount, a day, a trial, a payment that failed. `src/bills.mjs` puts them together, writes what the run has to
+name (`/tmp/bills.md`), refuses an amount or a day that stands in no email, and keeps the memory. `src/billers.mjs` has the account pages of
+well-known companies, each opened once before it went in; for others the page offers the company's own address, or asks for it.
+
+Nothing is guessed: what no email shows (how often, who pays, whether it ended) is asked on the page (`src/page/bills.js`), and what
+the person says there wins from then on (`log-bills`). A day that is only reckoned says "around". A paper bill or a bank statement is a photo or a
+PDF among the page's files, read by the next daily run with `read_asset`. The page pays nothing, cancels nothing and signs in nowhere: it
+opens the company's page. `setup/bills.test.mjs` has the hard cases.
+
 ## The calendar
 
 The calendar page (`src/page/cal-live.js`, `src/page/calendar.js`) reads and changes the person's Google
