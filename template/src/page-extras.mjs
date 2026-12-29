@@ -65,6 +65,58 @@ export const mailPage = () => `
   </div>
 </div>`;
 
+/** The bills and subscriptions at #bills, drawn by page/bills.js from `sections.bills`. */
+export const billsPage = bills => !bills ? '' : `
+<div class="view" id="bills-page" data-view="bills" hidden>
+  <div class="band"><div class="wrap">
+    <div class="bottom-line"><p>Bills and subscriptions</p><h2 id="bills-line"></h2>
+      <div class="bill-jump"><button type="button" class="link-btn" data-bill-jump="bill-subs">All subscriptions</button><button type="button" class="link-btn" data-bill-jump="bill-bills">All bills</button><button type="button" class="link-btn" data-bill-ways>Is one missing?</button></div></div>
+    <dl id="bill-sums"></dl>
+    <div><h3 class="band-name">The next 30 days</h3><div class="bill-strip" tabindex="0" role="group" aria-label="The next 30 days"><div id="bill-days"></div></div></div>
+  </div></div>
+  <div class="wrap body">
+    <div class="bill-first">
+      <section class="group" id="bill-turn"><div class="group-top"><h2><span class="gold">Your turn</span></h2></div><ul class="looks" id="bill-pay"></ul></section>
+      <section class="group" id="bill-look"><div class="group-top"><h2>Worth a look</h2></div><ul class="looks" id="bill-looks"></ul><button type="button" class="link-btn" id="bill-more" hidden></button></section>
+    </div>
+    <div class="bill-lists">
+      <div class="bill-tools-top"><button type="button" class="kit-btn" data-bill-add>Add one</button><label>Sort by <select id="bill-sort"><option value="next">Next date</option><option value="cost">What it costs</option><option value="name">Name</option></select></label></div>
+      <section class="group"><div class="group-top"><h2>Subscriptions</h2><span class="small" id="bill-subs-sum"></span></div><ul id="bill-subs"></ul></section>
+      <section class="group"><div class="group-top"><h2>Bills</h2><span class="small" id="bill-bills-sum"></span></div><ul id="bill-bills"></ul></section>
+      <details id="bill-ended"><summary id="bill-ended-name"></summary><ul id="bill-ended-list"></ul></details>
+    </div>
+    <aside class="bill-aside">
+      <section><h3>Where it goes in a month</h3><ul id="bill-groups"></ul><p class="small" id="bill-group-says" role="status"></p></section>
+      <section class="bill-missing"><h3>Is one missing?</h3><p>Some companies never send the bill by email. There are four ways to have it here anyway.</p><button type="button" class="check" data-bill-ways>Show me how</button></section>
+    </aside>
+  </div>
+</div>
+<dialog id="bill-sheet" class="sheet" aria-labelledby="bill-sheet-name"><h2 id="bill-sheet-name" tabindex="-1"></h2>
+  <form id="bill-form" novalidate>
+    <label class="big"><span>Company</span><input type="text" name="name" maxlength="60" list="bill-known" autocomplete="off"></label><datalist id="bill-known">${bills.known.map(k => `<option value="${esc(k[0])}">`).join('')}</datalist>
+    <div class="two"><label class="big"><span>How much?</span><input type="text" name="amount" inputmode="decimal" placeholder="$" autocomplete="off"></label>
+    <label class="big"><span>How often?</span><select name="every"><option value="month">Every month</option><option value="quarter">Every 3 months</option><option value="half">Every 6 months</option><option value="year">Every year</option><option value="week">Every week</option></select></label></div>
+    <label class="tickbox"><input type="checkbox" name="varies"><span>It is a different amount each time</span></label>
+    <div class="two"><label class="big"><span>Next on</span><input type="date" name="next"></label>
+    <label class="big"><span>Who pays it?</span><select name="pays"><option value="auto">It comes off by itself</option><option value="me">I pay it myself</option></select></label></div>
+    <div class="two"><label class="big"><span>What is it?</span><select name="kind"><option value="bill">A bill</option><option value="sub">A subscription</option></select></label>
+    <label class="big"><span>Its account page</span><input type="text" name="url" inputmode="url" placeholder="Not needed" autocomplete="off"></label></div>
+    <p class="saved" id="bill-form-says" role="status"></p>
+    <div class="sheet-do"><button type="submit" class="kit-btn">Save</button><button type="button" class="plain" data-bill-close>Cancel</button></div>
+  </form>
+  <div id="bill-ways">
+    <ol>
+      <li><h3>Have them email you</h3><p id="bill-way-mail"></p><p><a class="check" id="bill-way-open" target="_blank" rel="noopener" hidden></a></p></li>
+      <li><h3>Let your bank tell you</h3><p>This one catches everything, also what you forgot about. In your bank’s app, open Alerts and have it email you about every charge. You do it once for each card. From then on, everything that repeats shows up here.</p></li>
+      <li><h3>Show it to Claude</h3><p>A photo or screenshot of the bill, or a statement from your bank. One statement often shows all of them.</p><p><label class="check pick-file">Choose a photo or PDF<input type="file" class="vh" id="bill-photo" accept="image/*,application/pdf"></label></p></li>
+      <li><h3>Type it in once</h3><p>Then this page reminds you each time, and asks for the amount if it changes.</p><p><button type="button" class="check" data-bill-type>Type it in</button></p></li>
+    </ol>
+    <p class="small">Your briefing never signs in to a company or a bank for you, and never asks for a password.</p>
+    <div class="sheet-do"><button type="button" class="plain" data-bill-close>Close</button></div>
+  </div>
+</dialog>
+<script type="application/json" id="bills-data">${JSON.stringify(bills).replace(/</g, '\\u003c')}</script>`;
+
 const pickFrom = (attr, label, list) => `<div class="pick" role="group" aria-label="${label}">${list.map(([id, t], i) => `<button type="button" data-${attr}="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`;
 const when = (id, label) => `<div class="event-span"><label><span>${label}</span><input type="date" id="event-${id}" min="1970-01-01" max="2200-12-31"></label><label><span class="hush">${label} at</span><input type="time" id="event-t${id === 'from' ? 0 : 1}"></label></div>`;
 

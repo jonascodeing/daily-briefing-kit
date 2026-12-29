@@ -31,7 +31,7 @@ import { markNumbers, whoIs } from './names.mjs';
 import { linkRoutingJs } from './link-routing.mjs';
 import { appOf } from './links.mjs';
 import { buildActions, buildWeek, calendarForm, clip, dueWords, freshness, gaps, isYours, orderStories, storyOf } from './page-facts.mjs';
-import { anyTrouble, bucketFilter, calendarPage, footerButtons, madeBy, mailPage, mailSide, pageData, startPage, talkPage, troubleNote, watchErrors, without } from './page-extras.mjs';
+import { anyTrouble, billsPage, bucketFilter, calendarPage, footerButtons, madeBy, mailPage, mailSide, pageData, startPage, talkPage, troubleNote, watchErrors, without } from './page-extras.mjs';
 import { chose, mailboxes, reads, version } from './person.mjs';
 import { storySynopsis } from './synopsis.mjs';
 import { clock, clockAt, dayWord, daysBetween, localDate, localTime, longDay, monthDay, spokenWhen } from './when.mjs';
@@ -431,7 +431,7 @@ ${watchErrors}
   <a href="#briefing" data-place="briefing" aria-current="page">Briefing</a>
   <a href="#tasks" data-place="tasks">Tasks <span class="n open-count">${actions.total}</span></a>
   <a href="#projects" data-place="projects">Projects <span class="n" id="project-count"></span><span class="badge" id="project-new" hidden></span></a>
-  <a href="#mail" data-place="mail" class="for-mail">Mail <span class="n" id="mail-new"></span></a>
+${sections.bills ? '  <a href="#bills" data-place="bills">Bills <span class="n" id="bill-count"></span></a>\n' : ''}  <a href="#mail" data-place="mail" class="for-mail">Mail <span class="n" id="mail-new"></span></a>
   <a href="#calendar" data-place="calendar" class="for-calendar">Calendar</a>
   <a href="#search" data-place="search" class="to-search" aria-label="Search everything"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13z M15.5 15.5L21 21"/></svg><span>Search</span></a>
 </div></nav>
@@ -451,13 +451,14 @@ ${watchErrors}
         ${mine.length + theirs.length > 1 ? '<button type="button" class="check" id="open-all">Open all</button>' : ''}</div></div>
       <div class="rows stories">${mine.map(i => story(i, true)).join('') || '<p class="empty">No story is waiting on you today.</p>'}${mine.length ? '<p class="empty" id="none-here" hidden>No story in this bucket is waiting on you.</p>' : ''}</div>
       <p class="more-tasks" id="more-tasks" hidden><span></span> <a class="link" href="#tasks">See all your tasks</a></p>
+      ${sections.bills ? '<p class="more-tasks" id="bill-front" hidden><span></span> <a class="link" href="#bills">See your bills</a></p>' : ''}
     </section>
     ${theirs.length ? `<section class="group others" data-holds=".story"><div class="group-top"><h2>Waiting on others</h2></div><div class="rows">${theirs.map(i => story(i, false)).join('')}</div></section>` : ''}
     ${known.length ? `<section class="group" data-holds="[data-in]"><div class="group-top"><h2>Good to know</h2></div><div class="know-list">${known.join('')}</div></section>` : ''}
     ${mailSide()}
   </div>
 </div>
-${taskView}${projectView}${mailPage()}${calendarPage()}${searchView}
+${taskView}${projectView}${billsPage(sections.bills)}${mailPage()}${calendarPage()}${searchView}
   <footer class="wrap">${madeBy()}<p>${esc(freshness(page))} By itself this page only reads.${reads('calendar') ? ' Your calendar changes only when you save something in it.' : ''} Version ${version}.</p><p id="link-pref" hidden></p>${sections.projects ? `<p id="project-on" data-off="${sections.projects.off ? 1 : ''}" data-off-at="${sections.projects.offAt || 0}" hidden>Claude does not suggest projects. <button type="button" class="link-btn">Let it suggest them again</button></p>` : ''}${footerButtons()}</footer>
 </main>
 ${startPage()}${talkPage()}
@@ -466,7 +467,7 @@ ${pageData(page, personal, week, finder.older())}
 ${asset('page/sync.js')}
 ${asset('page/files.js')}
 ${asset('page/page.js')}</script>
-${['choices', 'names', 'mail', 'filter', 'cal-live', 'calendar', 'start', 'talk'].map(f => `<script>${asset(`page/${f}.js`)}</script>`).join('\n')}
+${['choices', 'names', ...(sections.bills ? ['bills'] : []), 'mail', 'filter', 'cal-live', 'calendar', 'start', 'talk'].map(f => `<script>${asset(`page/${f}.js`)}</script>`).join('\n')}
 <script>${linkRoutingJs(personal).replaceAll('</', '<\\/')}</script>
 </body>
 </html>`, texters);

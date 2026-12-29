@@ -874,6 +874,9 @@
   window.briefing = {
     shelf: shelf, narrow: narrow, page: addPage, open: openPage, show: showSheet,
     say: function (text, label, fn) { window.toast(text + (label ? ' ' : ''), label, fn); },
+    /** Put a task on his list from another place of the page, or take it off again. */
+    addTask: function (id, t) { var store = read(OWN), now = Date.now(); store[id] = entry(allOf(t), now, Math.max(now, store[id] ? store[id].on + 1 : 0)); keep(OWN, store); drawAll(); },
+    dropTask: function (id) { var store = read(OWN); if (!id || !store[id]) return; store[id] = { gone: true, on: Math.max(Date.now(), store[id].on + 1) }; keep(OWN, store); drawAll(); },
     timeWords: function (at) { return new Date(at).toLocaleTimeString('en-US', { timeZone: '{{TIME_ZONE}}', hour: 'numeric', minute: '2-digit' }); },
     dayWords: function (at) {
       var d = localDay(new Date(at));
