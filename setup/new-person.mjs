@@ -2,6 +2,7 @@
  * Make a copy of the briefing for one person: template/ with their details filled in.
  *
  *   node setup/new-person.mjs <folder> '{"name":"Maria","email":"maria@example.com","timezone":"America/Chicago","sources":["mail","calendar"]}' [release.json]
+ *       The details may also stand in a file: give its name instead.
  *   node setup/new-person.mjs --for <person.json> <folder>
  *   node setup/new-person.mjs --change <their folder> '{"timezone":"America/Denver"}' <release.json>
  *
@@ -57,12 +58,31 @@ export function maker({ maker = '', support = '', contact = '' } = settings()) {
   return { MAKER: maker.replace(/'/g, '’'), SUPPORT: support, CONTACT: contact };
 }
 
-const ADDRESS = /^[^\s@"'`\\<>]+@[^\s@"'`\\<>]+\.[^\s@"'`\\<>]+$/;
+const ADDRESS = /^[^\s@"`\\<>]+@[^\s@"'`\\<>]+\.[^\s@"'`\\<>]+$/;
+const NAME = /^\p{L}[\p{L}\p{M}\p{N} .’-]*$/u;
+
+/** As people and their Claude write things, made into what the checks below want: "Sam (Sammy)", "O'Neil", "Ann ", null. */
+const plainly = s => String(s ?? '').normalize('NFC').replace(/\([^)]*\)|<[^>]*>/g, ' ').replace(/['‘`´ʻʼ]/g, '’');
+const tidyName = s => plainly(s).replace(/[^\p{L}\p{M}\p{N} .’-]/gu, ' ').replace(/\s+/g, ' ').trim();
+const tidyLabel = s => plainly(s).replace(/[^\p{L}\p{M}\p{N} .&’-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
+const tidyAddress = s => (String(s ?? '').match(/<([^<>]+)>\s*$/)?.[1] ?? String(s ?? '')).trim().toLowerCase();
+/** Only capitals are put right: node knows some places by an older name, such as Asia/Calcutta. */
+const tidyZone = z => { try { const said = String(z).trim(), known = new Intl.DateTimeFormat('en-US', { timeZone: said }).resolvedOptions().timeZone; return known.toLowerCase() === said.toLowerCase() ? known : said; } catch { return z; } };
+function tidy(p) {
+  const list = x => (Array.isArray(x) ? x : x == null ? [] : [x]), email = tidyAddress(p.email);
+  return {
+    ...p, name: tidyName(p.name), otherNames: [...new Set(list(p.otherNames).map(tidyName).filter(Boolean))], email, timezone: tidyZone(p.timezone),
+    pronouns: String(p.pronouns || 'they/them').split('/').slice(0, 2).map(w => w.trim()).join('/'),
+    // The main calendar is read anyway.
+    calendars: [...new Set(list(p.calendars))].filter(c => c !== 'primary' && String(c).toLowerCase() !== email.toLowerCase()),
+    accounts: (p.accounts == null ? [] : p.accounts).map?.(a => (a && typeof a === 'object' ? { ...a, email: tidyAddress(a.email), ...(a.label !== undefined && a.label !== a.email && { label: tidyLabel(a.label) || undefined }) } : a)) ?? p.accounts
+  };
+}
 
 function check(p) {
   const problem = why => { throw new Error(why); };
-  if (!/^\p{L}[\p{L} .-]*$/u.test(p.name || '')) problem('"name" is the first name, in letters only');
-  for (const n of p.otherNames) if (!/^\p{L}[\p{L} .-]*$/u.test(n)) problem(`"otherNames": ${n} may hold letters only`);
+  if (!NAME.test(p.name)) problem('"name" is the first name, and starts with a letter');
+  for (const n of p.otherNames) if (!NAME.test(n)) problem(`"otherNames": ${n} must start with a letter`);
   if (!ADDRESS.test(p.email || '')) problem('"email" is not an address');
   if (!/^[\w ]+\/[\w ]+$/.test(p.pronouns)) problem('"pronouns" must look like they/them');
   if (!Array.isArray(p.sources) || !p.sources.length || p.sources.some(s => !IDS.includes(s))) problem(`"sources" must name what they chose to have read, one or more of: ${IDS.join(', ')}. Ask them first`);
@@ -73,7 +93,7 @@ function check(p) {
     if (!ADDRESS.test(a?.email || '')) problem(`"accounts": ${a?.email} is not an address`);
     if (known.has(a.email.toLowerCase())) problem(`"accounts": ${a.email} is there twice, or is the main one`);
     known.add(a.email.toLowerCase());
-    if (a.label !== undefined && a.label !== a.email && !/^[\p{L}\p{N}][\p{L}\p{N} .&-]{0,23}$/u.test(a.label)) problem(`"accounts": the label of ${a.email} may hold up to 24 letters and numbers`);
+    if (a.label !== undefined && a.label !== a.email && !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&’-]{0,23}$/u.test(a.label)) problem(`"accounts": the label of ${a.email} may hold up to 24 letters and numbers`);
     if (!['google', 'microsoft'].includes(a.kind || 'google')) problem(`"accounts": the kind of ${a.email} must be google or microsoft`);
     if (!['connection', 'helper'].includes(a.through || 'connection')) problem(`"accounts": ${a.email} can be read "through" a connection or a helper`);
     if (a.kind === 'microsoft') {
@@ -88,13 +108,14 @@ function check(p) {
   if (theirs && !google(p.sources)) problem('With nothing from Google the Microsoft account is the main one: give it as "email"');
   if (microsoft(p.sources) && google(p.sources) && !theirs) problem('"accounts" must name the Microsoft account, as {"email":"…","kind":"microsoft"}');
   for (const c of p.calendars) if (!/^[^\s`]+$/.test(c)) problem(`"calendars": ${c} is not a calendar id`);
-  try { new Intl.DateTimeFormat('en-US', { timeZone: p.timezone || 'missing' }); } catch { problem('"timezone" must be a name like America/Chicago'); }
+  try { new Intl.DateTimeFormat('en-US', { timeZone: p.timezone || 'missing' }); if (/^[+-]\d/.test(p.timezone)) throw new Error('an offset is no place'); } catch { problem('"timezone" must be a name like America/Chicago'); }
 }
 
 /** What people call them, as a pattern. \b does not work beside an accented letter, so the template uses its own edges. */
 function namePattern({ name, otherNames }) {
-  const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '');
-  const all = [name, ...otherNames].flatMap(n => [n, plain(n)]).map(n => n.toLowerCase().replace(/\./g, '\\.'));
+  // An accent may be left out in Latin, Hebrew and Arabic. Elsewhere such a sign is part of the word.
+  const plain = s => s.normalize('NFD').replace(/(?<=[\p{Script=Latin}\p{Script=Hebrew}\p{Script=Arabic}])\p{M}+/gu, '').normalize('NFC');
+  const all = [name, ...otherNames].flatMap(n => [n, plain(n)]).map(n => n.toLowerCase().replace(/\./g, '\\.').replace(/’/g, '[’\\x27]'));
   return `(?:${[...new Set(all)].sort((a, b) => b.length - a.length).join('|')})`;
 }
 
@@ -144,7 +165,7 @@ function blanks(p) {
     NAME: p.name,
     NAME_CAPS: p.name.toUpperCase(),
     NAME_PATTERN: namePattern(p),
-    NAMES_JSON: JSON.stringify(['you', ...[p.name, ...p.otherNames].map(n => n.toLowerCase().split(' ')[0])]),
+    NAMES_JSON: JSON.stringify([...new Set(['you', ...[p.name, ...p.otherNames].map(n => n.toLowerCase().split(' ')[0]).flatMap(n => [n, n.replace(/’/g, '\'')])])]),
     EMAIL: p.email,
     TIME_ZONE: p.timezone,
     READS: listed(SOURCES.filter(s => p.sources.includes(s.id)).map(s => SAID[s.id])),
@@ -159,7 +180,7 @@ function blanks(p) {
 }
 
 /** A copy in use from before there was a choice has a key to its memory. It was set up for mail and calendar. */
-const withDefaults = (input, inUse = input) => ({ otherNames: [], calendars: [], accounts: [], pronouns: 'they/them', ...(inUse.memoryKey && { sources: ['mail', 'calendar'] }), ...input });
+const withDefaults = (input, inUse = input) => tidy({ ...(inUse.memoryKey && { sources: ['mail', 'calendar'] }), ...input });
 
 /** What an update may replace: update.mjs lists the same under PROGRAM. */
 export function programFor(target, input, release = {}, old = input) {
@@ -171,7 +192,8 @@ export function programFor(target, input, release = {}, old = input) {
     const file = path.join(target, f), text = fs.readFileSync(file, 'utf8');
     fs.writeFileSync(file, (f.endsWith('.md') ? partsFor(text, p) : text).replace(/\{\{([A-Z_]+|[#^/]\w+)\}\}/g, (all, key) => {
       if (!(key in fill)) throw new Error(`template/${f} has a blank nobody fills: ${all}`);
-      return fill[key];
+      // In a script it may stand between quotes: o'neil@example.com.
+      return /\.m?js$/.test(f) ? fill[key].replace(/'/g, '\\x27') : fill[key];
     }));
   }
   fs.writeFileSync(path.join(target, 'kit.json'), `${JSON.stringify({ version: release.version || 0, commit: release.commit || '' }, null, 2)}\n`);
@@ -215,20 +237,24 @@ export function changeFor(target, changes, release) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+/** Their details: as they stand in the command, or in a file, where an apostrophe does no harm. */
+const details = given => JSON.parse(given.trim().startsWith('{') ? given : fs.readFileSync(given, 'utf8'));
+
 async function main(args) {
   if (args[0] === '--for' && args.length === 3) {
     const person = JSON.parse(fs.readFileSync(args[1], 'utf8'));
     const { practise, practiseWith, essentials } = await import('./practice.mjs');
     // First with mail, which tries most of it, and then with exactly what they chose.
-    essentials(await practise({ ...person, sources: ['mail', 'calendar'] }));
+    // Without their other accounts, which may be about something else: practiseWith has some of each kind.
+    essentials(await practise({ ...person, sources: ['mail', 'calendar'], accounts: [] }));
     await practiseWith(person, withDefaults(person).sources);
     programFor(path.resolve(args[2]), person);
     console.log('Practised, and written.');
   } else if (args[0] === '--change' && args.length === 4) {
-    changeFor(path.resolve(args[1]), JSON.parse(args[2]), JSON.parse(fs.readFileSync(args[3], 'utf8')));
+    changeFor(path.resolve(args[1]), details(args[2]), JSON.parse(fs.readFileSync(args[3], 'utf8')));
     console.log('Changed. It counts once it is on main.');
   } else if (args.length === 2 || args.length === 3) {
-    copyFor(path.resolve(args[0]), JSON.parse(args[1]), args[2] && JSON.parse(fs.readFileSync(args[2], 'utf8')));
+    copyFor(path.resolve(args[0]), details(args[1]), args[2] && JSON.parse(fs.readFileSync(args[2], 'utf8')));
     console.log(`The briefing is ready in ${path.resolve(args[0])}. Nothing is published yet.`);
   } else throw new Error('Usage: node setup/new-person.mjs <folder> \'{"name":"…","email":"…","timezone":"…","sources":["…"]}\' [release.json]');
 }

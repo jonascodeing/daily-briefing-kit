@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { copyFor, labelFor } from './new-person.mjs';
@@ -110,7 +111,6 @@ test('a form of Microsoft’s that this does not know is said, not passed over',
     assert.equal(read({ tool: 'chat_message_search', texts: ['{}'], me: LIVE }), null);
     shop.received([{ tool: `mcp__Microsoft_365__${tool}`, input: {}, says: 'Subject: Hello | From: Joan' }], {});
     // Its warnings go beside the log.
-    const { spawnSync } = await import('node:child_process');
     const said = spawnSync(process.execPath, ['src/save-connector-results.mjs', '--fresh'], { cwd: shop.work, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: path.dirname(shop.work) } });
     assert.match(said.stderr, /WARN 1 answers from Outlook email came in a form this does not know\. Write them down by hand/);
   } finally { shop.close(); }
@@ -128,6 +128,27 @@ test('the page with the steps names every account, and holds no key of the brief
   } finally { shop.close(); }
 });
 
+test('names and addresses are taken as people have them, and repaired where the meaning is clear', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-names-')), made = (more, n = `${Object.keys(more)[0]}-${Math.random()}`) => { const at = path.join(dir, n); copyFor(at, { ...maria, ...more }); return { at, person: JSON.parse(fs.readFileSync(path.join(at, 'person.json'), 'utf8')) }; };
+  const plain = { sources: ['mail', 'calendar'], accounts: [] };
+  for (const name of ["O'Neil", 'O’Neil', 'José', 'Jose\u0301', 'प्रिया', '李', 'Anne-Marie', 'J. R.', 'Max 3rd']) {
+    const { at, person } = made({ ...plain, name });
+    assert.ok(person.name, name);
+    for (const f of fs.readdirSync(path.join(at, 'src')).filter(f => f.endsWith('.mjs'))) { const r = spawnSync(process.execPath, ['--check', path.join(at, 'src', f)], { encoding: 'utf8' }); if (name === "O'Neil") assert.equal(r.status, 0, `${f} with ${name}: ${r.stderr}`); else break; }
+  }
+  assert.equal(made({ ...plain, email: "Pat.O'Neil@Farm.example" }).person.email, "pat.o'neil@farm.example");
+  assert.equal(made({ ...plain, name: 'Ana (Annie) <ana@farm.example>' }).person.name, 'Ana');
+  assert.deepEqual(['Asia/Kolkata', 'america/new_york'].map(timezone => made({ ...plain, timezone }).person.timezone), ['Asia/Kolkata', 'America/New_York']);
+  assert.equal(made({ ...plain, pronouns: null, otherNames: null, calendars: null }).person.pronouns, 'they/them');
+  for (const wrong of [{ name: '' }, { name: '123' }, { email: 'ana@' }, { email: 'a@b.example, c@d.example' }, { timezone: 'Mars/Olympus' }]) assert.throws(() => made({ ...plain, ...wrong }), JSON.stringify(wrong));
+  // A label with signs that would break the page loses them, and one with nothing left gets its own.
+  const { person } = made({ sources: ['mail', 'calendar', 'drive', 'outlook'], accounts: [{ email: LIVE, kind: 'microsoft' }, { email: FARM, label: "Ana's farm", through: 'helper', reads: ['drive'] }] });
+  assert.deepEqual(person.accounts.map(a => a.label), ['Outlook', 'Ana’s farm']);
+  assert.equal(made({ sources: ['mail'], accounts: [{ email: FARM, label: '<b>' }] }).person.accounts[0].label, 'Farm');
+  assert.equal(made({ sources: ['mail'], accounts: [{ email: FARM, label: '🌻' }] }).person.accounts[0].label, 'Farm');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('the setup takes no accounts that cannot work, and names the rest', () => {
   const at = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-accounts-')), 'copy');
   const says = (accounts, words, more = {}) => assert.throws(() => copyFor(at, { ...maria, ...more, accounts }), words);
@@ -138,7 +159,6 @@ test('the setup takes no accounts that cannot work, and names the rest', () => {
   says([live, { email: 'nonsense' }], /is not an address/);
   says([live, { email: FARM, through: 'forwarding' }], /connection or a helper/);
   says([live, { email: FARM, reads: ['texts'] }], /was not chosen/);
-  says([live, { email: FARM, label: '<b>' }], /label/);
   says([{ ...live, through: 'helper' }], /helper is for Google/);
   says([live], /nothing from Microsoft was chosen/, { sources: ['mail'] });
   says([live], /is the main one: give it as "email"/, { sources: ['outlook'] });

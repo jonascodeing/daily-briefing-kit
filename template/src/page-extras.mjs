@@ -76,7 +76,7 @@ export const calendarPage = () => `
     <div class="cal-state" id="cal-state" role="status"></div>
     <div class="cal-tools"><div class="cal-which" id="cal-which" role="group" aria-label="Which calendars"></div><button type="button" class="kit-btn" id="cal-new"${chose('calendar') ? '' : ' hidden'}>Add an event</button></div>
     <div id="cal-view"></div>
-    <p class="small"${chose('calendar') ? '' : ' hidden'}>Do you use the calendar of your iPhone or Mac? <button type="button" class="link-btn open-start" data-at="calendar">Have the same events there</button></p>
+    <p class="small"${chose('calendar') ? '' : ' hidden'}>Do you use the calendar of your iPhone, Mac or Windows computer? <button type="button" class="link-btn open-start" data-at="calendar">Have the same events there</button></p>
   </div>
 </div>
 <dialog id="event-page" class="sheet" aria-labelledby="event-name"><form id="event-form" novalidate>
@@ -106,7 +106,7 @@ export const startPage = () => `
         <dt>Bottom line</dt><dd>The day in two sentences, at the very top.</dd>
         <dt>Your turn</dt><dd>What is waiting on you, with who said what. Each source is a link to the message itself.</dd>
         <dt>Tasks</dt><dd>Everything still open. Press the box when something is done, or the line to read more about it. When something it reads shows that it is done, it is ticked for you. You can add tasks of your own, and put one off until a day you choose.</dd>
-        <dt>Projects</dt><dd>For work that runs over several messages and dates. Your Claude may suggest one, or you start it yourself under Tasks. It then keeps an overview of where it stands. You need not use this.</dd>
+        <dt>Projects</dt><dd>For work that runs over several messages and dates. Your Claude may suggest one, or you start it yourself under Projects. It then keeps an overview of where it stands. You need not use this.</dd>
         ${reads('mail') ? `<dt>Mail</dt><dd>Every message, sorted into buckets that you choose, under “Buckets” here.</dd>
         <dt>One bucket at a time</dt><dd>Press a bucket above the stories, and the page shows only what belongs to it. Press “All” to see everything again.</dd>` : ''}
         ${chose('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. Add, move and delete things there, and your phone shows it too.</dd>' : reads('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. You change it in Outlook.</dd>' : ''}
@@ -146,12 +146,13 @@ export const startPage = () => `
       <h3>One calendar, on every device</h3>
 ${chose('calendar') ? `      <p>The calendar on this page is your Google Calendar. What you change here changes there, and the other way round.${chose('outlookcal') ? ' Your Outlook events stand beside it. Those you change in Outlook.' : ''}</p>` : '      <p>The calendar on this page shows your Outlook events, as they were when the briefing was written. You change them in Outlook.</p>'}
       <p><button type="button" class="plain open-calendar">Open the calendar</button></p>
-${chose('calendar') ? `      <h3>The same events in Apple Calendar</h3>
+${chose('calendar') ? `      <h3>The same events on your phone and computer</h3>
       <p>Do this once. After that, a change in either place shows up in the other, usually within a few minutes. If it does not, open the Calendar app and give it a moment.</p>
       <dl>
         <dt>On an iPhone or iPad</dt><dd>Open Settings, then Apps, Calendar, Calendar Accounts, Add Account, Google. Sign in with {{EMAIL}} and leave Calendars switched on. On an older phone it is Settings, Calendar, Accounts.</dd>
         <dt>Put new events there too</dt><dd>In Settings, Apps, Calendar, press Default Calendar and choose the one under Google. Then what you add on the phone shows up here.</dd>
         <dt>On a Mac</dt><dd>Open Calendar. In the menu at the top press Calendar, then Add Account, Google. Then in Calendar, Settings, General, choose the Google one as Default Calendar.</dd>
+        <dt>On Windows</dt><dd>Open Outlook, press Add account and choose or type {{EMAIL}}. Sign in with Google and press Allow. If Outlook does not offer this, open calendar.google.com in your browser instead.</dd>
         <dt>Events you have only in iCloud</dt><dd>This page cannot see those. You can move them once: on a Mac, pick the calendar, press File, Export. Then open calendar.google.com on the computer, press the gear, Settings, Import &amp; export, and choose that file.</dd>
         <dt>A family calendar in iCloud</dt><dd>That one stays with Apple, and this page cannot show it. A Google calendar that you share with your family does show here.</dd>
       </dl>` : ''}

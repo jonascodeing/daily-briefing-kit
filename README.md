@@ -8,7 +8,7 @@ its updates from here without signing in.
 
 ## Giving it to someone
 
-Send them the setup page. It asks three questions, shows their own steps in moving pictures
+Send them the setup page. It asks two questions, shows their own steps in moving pictures
 (`setup/steps.mjs`, `setup/guides.mjs`) and opens Claude with `setup/MESSAGE.md`, which holds the answers. Claude does
 the rest and tests it. The task is `setup/HANDOVER.md`. `npm run page` builds `setup/START.md`, which that message points to,
 and the page as `dist/setup-page.html`; that one is published as a Claude artifact.

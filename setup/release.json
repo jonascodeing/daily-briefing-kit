@@ -1,9 +1,16 @@
 {
-  "version": 1,
-  "commit": "93b733842c726dce07ba26d25806a36dfc308407",
+  "version": 2,
+  "commit": "7ec3bf6efd29e40c2302875b2cd7409aac37729e",
   "sent": "2026-12-29",
-  "changes": "The first version.",
-  "history": [],
+  "changes": "Projects now always has its place at the top of your briefing. The foot of the page says who makes it, with a button to support it if you want to, and feedback can also go to the maker as a private email. The setup now works with Windows as well as Mac and asks only two questions. Names like O'Neil work, and people who use both Google and Microsoft get updates too.",
+  "history": [
+    {
+      "version": 1,
+      "commit": "93b733842c726dce07ba26d25806a36dfc308407",
+      "sent": "2026-12-29",
+      "changes": "The first version."
+    }
+  ],
   "files": [
     "package.json",
     "setup/HANDOVER.md",
@@ -35,6 +42,7 @@
     "setup/practice-calendar.mjs",
     "setup/practice.mjs",
     "setup/project.json",
+    "setup/release.json",
     "setup/release.mjs",
     "setup/scan.mjs",
     "setup/sources.test.mjs",
@@ -42,6 +50,7 @@
     "setup/steps.test.mjs",
     "setup/tasks.test.mjs",
     "setup/try-calendar.mjs",
+    "setup/try-setup.mjs",
     "setup/try-tasks.mjs",
     "setup/update.test.mjs",
     "template/assets/schibsted-grotesk-LICENSE.txt",
