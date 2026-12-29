@@ -10,6 +10,6 @@ export function helperText({ email, reads = ['mail'] }, repository) {
   return fs.readFileSync(new URL('script.js', import.meta.url), 'utf8')
     .replace(/^\/\/#(\w+)\n([\s\S]*?)^\/\/#end\n/gm, (all, what, part) => (reads.includes(what) ? part.replace(/^\n/, '') : ''))
     .replace(/^ {4}\/\/#(\w+)\n([\s\S]*?)^ {4}\/\/#end\n/gm, (all, what, part) => (reads.includes(what) ? part : ''))
-    .replaceAll('__EMAIL__', email.toLowerCase()).replaceAll('__REPOSITORY__', repository).replaceAll('__BRANCH__', branchOf(email))
+    .replaceAll('__EMAIL__', () => email.toLowerCase().replace(/'/g, '\\x27')).replaceAll('__REPOSITORY__', repository).replaceAll('__BRANCH__', branchOf(email))
     .replace('__WHAT__', reads.map(r => WHAT[r]).filter(Boolean).join(';\n *      '));
 }

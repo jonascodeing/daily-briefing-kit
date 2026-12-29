@@ -256,7 +256,7 @@ The name, address, time zone, pronouns, other calendars, other accounts, what is
 
 1. `node update.mjs --kit /tmp/kit`
 2. `node /tmp/kit/setup/new-person.mjs --change . '{"timezone":"America/Denver"}' /tmp/kit/release.json`
-   with only what changes: `name`, `otherNames`, `email`, `timezone`, `pronouns`, `calendars`, `sources`, `accounts`, the last three as the whole new list.
+   with only what changes, or the name of a file that holds it if there is an apostrophe in it: `name`, `otherNames`, `email`, `timezone`, `pronouns`, `calendars`, `sources`, `accounts`, the last three as the whole new list.
    For a new page, change `page` in `person.json` by hand afterwards.
 3. Commit it on a new branch, push that, and open a pull request with
    `gh api repos/OWNER/REPO/pulls -f title="…" -f head=BRANCH -f base=main`.

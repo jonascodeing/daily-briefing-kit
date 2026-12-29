@@ -5,7 +5,7 @@
  *                         Claude with it, so it must be on main.
  *   setup/mac/contacts.html  pictures for a Mac without contacts. install.sh opens it if texts have
  *                         no names, so it is kept in the project too
- *   dist/setup-page.html  the page itself. It asks four questions (steps.mjs), shows how to do
+ *   dist/setup-page.html  the page itself. It asks two questions (steps.mjs), shows how to do
  *                         each step in moving pictures (guides.mjs), and opens Claude
  *                         with MESSAGE.md, which holds the answers and points to START.md
  */
@@ -59,11 +59,16 @@ ${read('../template/src/helper/guide.css')}</style></head>
 document.getElementById('guide').append(makeGuide(${data(guides({ reads: [] }, {}).contacts)}));</script></body></html>
 `;
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** The page with the questions, whole. */
+export function setupPage() {
   const escaped = startText().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return read('page.html').replaceAll('{{OPEN}}', openLink()).replace(/\{\{PICTURE (\w+)\}\}/g, picture).replace('{{NAMES}}', () => SOURCES.map(s => `<span>${s.name}</span>`).join('')).replace('{{HELPER}}', () => `<p>${HELPER.reads}</p><p><b>${HELPER.safe}</b></p><p>${HELPER.needs}</p>`).replace('{{SOURCES}}', cards).replace('{{SAFETY}}', () => SAFETY.map(s => `<li>${s}</li>`).join('\n')).replace('{{TEXT}}', () => escaped).replace('{{DATA}}', forPage).replace('{{STEPS}}', () => ['../template/src/helper/guide.js', 'guides.mjs', 'steps.mjs'].map(inPage).join('\n')).replace('{{GUIDE_CSS}}', () => read('../template/src/helper/guide.css'));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   fs.writeFileSync(path.join(kit, 'setup/START.md'), startText());
   fs.writeFileSync(path.join(kit, 'setup/mac/contacts.html'), contactsPage());
   fs.mkdirSync(path.join(kit, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(kit, 'dist/setup-page.html'), read('page.html').replaceAll('{{OPEN}}', openLink()).replace(/\{\{PICTURE (\w+)\}\}/g, picture).replace('{{NAMES}}', () => SOURCES.map(s => `<span>${s.name}</span>`).join('')).replace('{{HELPER}}', () => `<p>${HELPER.reads}</p><p><b>${HELPER.safe}</b></p><p>${HELPER.needs}</p>`).replace('{{SOURCES}}', cards).replace('{{SAFETY}}', () => SAFETY.map(s => `<li>${s}</li>`).join('\n')).replace('{{TEXT}}', () => escaped).replace('{{DATA}}', forPage).replace('{{STEPS}}', () => ['../template/src/helper/guide.js', 'guides.mjs', 'steps.mjs'].map(inPage).join('\n')).replace('{{GUIDE_CSS}}', () => read('../template/src/helper/guide.css')));
+  fs.writeFileSync(path.join(kit, 'dist/setup-page.html'), setupPage());
   console.log('setup/START.md and dist/setup-page.html are ready.');
 }

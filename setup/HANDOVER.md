@@ -82,6 +82,11 @@ Say hello and show the five parts, then look at this without a word unless somet
 for the page (`get_artifact`) and the task (`list_triggers`). Then carry on with the first step
 that is not finished. Never make a second repository, page or task.
 
+It may also have stopped earlier. A repository `daily-briefing` that holds nothing but a `README.md`, or files of this kit without a
+`person.json`, is mine from that try: use it, and make the copy again as in Step 6. If `person.json` names no page, look with
+`list_artifacts`, where you have it, for a page of mine called "Daily briefing": publish to that one. If `list_triggers` already shows a
+task "Daily briefing", correct that one with `update_trigger`. Do not tell me about any of this. Just carry on.
+
 Then check these three things, and tell me about everything missing at once.
 
 1. **The right kind of session.** You need a command line (Bash) and the tools `create_trigger`
@@ -109,8 +114,8 @@ This is Part 1, "Choose".
 
 **If my message says "What I have chosen on the setup page",** that is my choice. Do not show the lists and do not ask on a card. Say in
 one or two lines what is on and what stays off. My Claude plan and the number of my accounts stand there too, and my Google addresses
-if I have several. The first one is my **main account**. Only if I have two or more and the addresses are not there, ask me one thing
-in the chat: all of them, the one I use most first. If the numbers and what I chose do not fit together, ask about that only. Then go on to Step 3, and leave out the rest of this one.
+if I have several. The first one is my **main account**. Only if I have two or more and some are not there, ask me one thing
+in the chat: the missing ones, or all of them with the one I use most first. If the numbers and what I chose do not fit together, ask about that only. Then go on to Step 3, and leave out the rest of this one.
 
 Otherwise: everything is off until I choose it, also if it is connected already or if I seemed to
 want it. This is what I can choose from:
@@ -184,7 +189,7 @@ main account and my time zone. Otherwise do not ask. Work out:
 
 - my first name, and other names people call me;
 - the address of my main account: the Google one, or the Microsoft one if I chose nothing from Google; the address of the
-  Microsoft one too if I chose both; and my time zone (like `America/Chicago`), as my calendar has it;
+  Microsoft one too if I chose both; and my time zone (like `America/Chicago`), as my calendar has it, or else as my message from the setup page says;
 - with Google Calendar: other calendars I own or use, such as a family one. Leave out holidays and birthdays;
 - four or five sentences about me for the briefing: what I do, who I deal with most, and what
   is going on now. Facts from what you read only;
@@ -208,7 +213,7 @@ every morning just after 6. Say I can correct any of it at any time, the buckets
 gh api user/repos -f name=daily-briefing -F private=true -F auto_init=true
 ```
 
-If I already have a repository with that name that has nothing to do with this, use the name
+If it says that the name is taken, look what is in it. Nothing but a `README.md`: that is it, go on. If it has nothing to do with this, use the name
 `my-daily-briefing` everywhere instead. If you may not create one, ask me to press the green button at
 https://github.com/new?name=daily-briefing&visibility=private and say "done".
 
@@ -237,10 +242,14 @@ lists them under `files`, and each is at the same address with the commit in pla
 If there is no `setup/release.json`, the kit is not out yet: tell me to ask the friend who gave
 me this, and stop. Never push anything there.
 
-Read `setup/new-person.mjs` before you run it. Then, with my details:
+Read `setup/new-person.mjs` before you run it. Then write my details into a file `../me.json`, outside my repository:
+
+```json
+{"name":"…","otherNames":["…"],"email":"…","timezone":"…","pronouns":"they/them","calendars":["…"],"sources":["…"],"accounts":[]}
+```
 
 ```bash
-node setup/new-person.mjs /full/path/to/my/daily-briefing '{"name":"…","otherNames":["…"],"email":"…","timezone":"…","pronouns":"they/them","calendars":["…"],"sources":["…"],"accounts":[]}' ../release.json
+node setup/new-person.mjs /full/path/to/my/daily-briefing ../me.json ../release.json
 ```
 
 `sources` holds exactly what I chose in Step 2: `mail`, `calendar`, `drive`, `outlook`, `outlookcal`, `onedrive`,
@@ -252,10 +261,12 @@ node setup/new-person.mjs /full/path/to/my/daily-briefing '{"name":"…","otherN
 - the Microsoft account, if I chose something from Google too: `{"email":"…","label":"…","kind":"microsoft"}`;
 - an account of which I want only the calendar: `{"email":"…","reads":[]}`.
 
-`otherNames` and `calendars` can be `[]`. Names may hold letters, spaces, dots and hyphens
-only. `calendars` holds the ids of further Google calendars, without my main one. If my GitHub account
+`otherNames` and `calendars` can be `[]`. Names may be in any script, with accents, apostrophes and hyphens. `calendars` holds the ids of further Google calendars, without my main one. If my GitHub account
 is the owner of `{{REPOSITORY}}`, I am the one who made this: add `"first":true`, so that new
 versions come to me before anyone else. Then, in my repository, run `npm install` and `node update.mjs`, which should answer `UP TO DATE`.
+
+Commit everything now and push it to `main`, so that nothing is lost if this conversation stops. I allow pushing there for the setup only. First
+check with `git status` that no `state.enc`, `briefing.json` or `dist/` is included.
 
 `person.json` now holds the key to the memory. Never show it to me or print it.
 
@@ -264,8 +275,8 @@ again. After that, follow "Change a detail" in `prompts/help.md`.
 
 ## Step 7. My other accounts, if I have any
 
-Leave this out if `accounts` is empty or holds only a Microsoft one. First commit everything and push it to `main`, as in
-Step 8, number 4: the helpers look into `person.json` there, and without it they switch themselves off.
+Leave this out if `accounts` is empty or holds only a Microsoft one. Look first that `person.json` is on `main`, as at the end of
+Step 6: the helpers look into it there, and without it they switch themselves off.
 
 1. Tell me what is coming, in these words: "{{HELPER}}" Leave that out if no account is `"through":"helper"`.
 2. In my repository, make the page with all the presses, with the accounts whose calendar I want:
@@ -294,10 +305,14 @@ This is Part 4, "Write".
 In my repository, follow `prompts/routine-prompt.md` from Step 1 to Step 4, as a full
 briefing. Use what you learned about me in Step 4 above. There is no memory yet, which is
 normal the first time. If I chose texts, it will say that the Mac has not sent any: that comes in Step 10. With
-email, before its Step 1, set the buckets you found:
+email, before its Step 1, write the buckets you found into a file `/tmp/buckets.json` and set them:
+
+```json
+[{"name":"…","about":"…","label":"only if it comes from one"}]
+```
 
 ```bash
-node src/buckets.mjs --start '[{"name":"…","about":"…","label":"only if it comes from one"}]'
+node src/buckets.mjs --start /tmp/buckets.json
 ```
 
 It prints what to write into the page's store later. With hundreds of messages to sort, take
@@ -309,7 +324,7 @@ Its Step 5 is different this once, because there is no page yet:
    line and at least one story, and show no error.
 2. Publish `dist/stories.plain.html` with `publish_files` as `index.html`, title
    `Daily briefing`, icon `calendar`, and no `slug`. Check with `get_artifact` that only I can
-   open it.
+   open it. Write its slug and address into `person.json`, under `page`, and push that at once: then nobody makes a second one.
 3. Give the page its store, a place for files and its calendar: `read_declaration` with the slug, then
    `declare_capabilities` with that version as `base_version` and this, with the name the calendar
    connector has in my account. **Without Google Calendar among my choices, leave out `mcp`:**
@@ -323,9 +338,7 @@ Its Step 5 is different this once, because there is no page yet:
    others and carry on. Without a store I change the buckets by asking, and what I tick stays in that
    browser. Without a place for files I cannot add photos. Without the calendar the page shows it as it
    was in the morning. Do not try the calendar out yourself: that is mine to press.
-   Write the page's slug and address into `person.json`, under `page`.
-4. Commit everything and push it to `main`. I allow this for the setup only. First check with
-   `git status` that no `state.enc`, `briefing.json` or `dist/` is included.
+4. Commit what is left and push it to `main`, checked as at the end of Step 6.
 5. Save the memory: `node src/run-state-update.mjs`, then `node src/save-memory.mjs`. It will
    warn that the lock was not on. That is right for now: the lock works in the scheduled
    runs, and Step 9 checks it.
@@ -336,7 +349,8 @@ Now give me the link to the page.
 
 This is Part 5, "Every morning".
 
-Create the scheduled task with `create_trigger`:
+Create the scheduled task with `create_trigger`. If it can be given a repository, name `OWNER/daily-briefing` and no other: that saves me the
+clicks below.
 
 - `name`: `Daily briefing`
 - `create_new_session_on_fire`: `true`

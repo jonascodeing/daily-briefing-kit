@@ -1,4 +1,4 @@
-/** The setup page's four answers: what each person is told to do, and what their Claude is told. */
+/** The setup page's answers: what each person is told to do, and what their Claude is told. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,6 +34,13 @@ test('several on a personal plan are connected in Claude itself', () => {
   const a = { plan: 'personal', google: 2, microsoft: 1, reads: ['mail', 'calendar', 'outlook'] };
   assert.deepEqual(told(a), [WAY[0], WAY[1], 'Connect Google and Microsoft', WAY[3], 'Share your other calendar']);
   assert.match(JSON.stringify(guides(a, names).connect), /press \*\*Gmail\*\*, then \*\*Add another account/);
+});
+
+test('what is missing is said, and the time zone comes along', () => {
+  const a = { computer: 'mac', plan: 'personal', google: 3, microsoft: 0, reads: ['mail'], mail: ['a@x.example', 'b@x.example'], zone: 'America/New_York' };
+  assert.match(choice(a, names), /first: a@x\.example, b@x\.example\. 1 not written down yet$/m);
+  assert.match(choice(a, names), /^- My time zone: America\/New_York$/m);
+  assert.doesNotMatch(choice({ ...a, mail: [], zone: '' }, names), /written down|time zone/);
 });
 
 test('Windows: the same steps, no texts, and the keys of that computer', () => {

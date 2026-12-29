@@ -174,7 +174,7 @@ ok('the text the setup button opens is the present one', () => {
   if (fs.existsSync(file('START.md'))) assert.ok(fs.readFileSync(file('START.md'), 'utf8') === startText(), 'setup/START.md is old: npm run page, and commit it');
   assert.ok(fs.readFileSync(file('mac/contacts.html'), 'utf8') === contactsPage(), 'setup/mac/contacts.html is old: npm run page, and commit it');
 });
-assert.throws(() => copyFor('/nowhere', { name: `D'Arcy`, email: 'a@b.example', timezone: 'America/Chicago' }), /letters only/);
+assert.throws(() => copyFor('/nowhere', { name: '$&', email: 'a@b.example', timezone: 'America/Chicago' }), /starts with a letter/);
 assert.throws(() => copyFor('/nowhere', { name: 'Ann', email: 'a@b.example', timezone: 'Central', sources: ['mail'] }), /timezone/);
 passed++;
 fs.rmSync(path.dirname(sample), { recursive: true, force: true });

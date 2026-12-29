@@ -7,7 +7,8 @@
  *
  * It plays whole mornings with invented mail: busy, empty, odd and broken ones, in several
  * places of the world. It then opens each page in a browser as a phone and a computer would,
- * reads it for nonsense, presses the buttons, and keeps an invented calendar on it. One line for each thing it finds, with
+ * reads it for nonsense, presses the buttons, and keeps an invented calendar on it. And it goes
+ * through the setup, pressing at random. One line for each thing it finds, with
  * the way to repeat it. Without a browser it checks the rest and says so.
  */
 import fs from 'node:fs';
@@ -21,6 +22,7 @@ import { freshStart, fromMicrosoft, workshop } from './practice.mjs';
 import { maker } from './new-person.mjs';
 import { tryCalendar } from './try-calendar.mjs';
 import { tryTasks } from './try-tasks.mjs';
+import { trySetup } from './try-setup.mjs';
 
 const args = process.argv.slice(2), keepAt = args.indexOf('--keep'), keep = keepAt >= 0 ? path.resolve(args.splice(keepAt, 2)[1]) : '';
 const SELF = fileURLToPath(import.meta.url);
@@ -279,6 +281,8 @@ async function look(browser, m, html, n) {
 if (only >= 0) {
   let browser = null;
   try { browser = await createRequire(import.meta.url)('playwright').chromium.launch(); } catch { console.log('NOTE   No browser here, so the pages are built but not opened.'); }
+  // After the last morning comes the setup.
+  if (only === MORNINGS.length) { if (browser) await trySetup({ browser, find, seed }); await browser?.close(); if (browser && !found.length) console.log('OK     the setup, pressed at random'); process.exit(found.length ? 1 : 0); }
   const m = MORNINGS[only], pages = play(m);
   for (const [i, html] of pages.entries()) if (browser && found.length < 20) try { await look(browser, m, html, i + 1); } catch (err) { find(m.name, `the look at the page stopped: ${err.stack}`); }
   await browser?.close();
@@ -287,7 +291,7 @@ if (only >= 0) {
 }
 
 console.log(`Looking for bugs with invented mail number ${seed}.`);
-const waiting = MORNINGS.map((_, i) => i), notes = new Set();
+const waiting = [MORNINGS.length, ...MORNINGS.keys()], notes = new Set();
 let bad = 0;
 const lane = async () => {
   for (let i; (i = waiting.shift()) !== undefined;) await new Promise(done => {
@@ -298,7 +302,7 @@ const lane = async () => {
       const lines = said.trim().split('\n').filter(l => (l.startsWith('NOTE') ? !notes.has(l) && notes.add(l) : l));
       const finds = lines.filter(l => l.startsWith('FOUND')).length;
       bad += finds || (code ? 1 : 0);
-      console.log(lines.join('\n') || `FOUND  ${MORNINGS[i].name}: the scan itself stopped`);
+      console.log(lines.join('\n') || `FOUND  ${MORNINGS[i]?.name || 'the setup'}: the scan itself stopped`);
       done();
     });
   });

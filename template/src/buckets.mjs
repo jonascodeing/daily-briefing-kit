@@ -14,7 +14,7 @@
  * those that are new or have a new message. Offers and social networks keep their first words.
  *
  *   node src/buckets.mjs --start '[{"name":"Orders","about":"Orders and deliveries","label":"Label_12"}]'
- *        used once by the setup: these buckets count until the page has its own
+ *        used once by the setup: these buckets count until the page has its own. The list may also stand in a file
  */
 import './trouble.mjs';
 import crypto from 'node:crypto';
@@ -246,7 +246,7 @@ export function remember(mail) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] !== '--start') { console.error('Usage: node src/buckets.mjs --start \'[{"name":"…","about":"…"}]\''); process.exit(1); }
-  const list = cleanBuckets(JSON.parse(process.argv[3]));
+  const given = process.argv[3] || '', list = cleanBuckets(JSON.parse(given.trim().startsWith('[') ? given : fs.readFileSync(given, 'utf8')));
   if (!list.length) { console.error('No bucket has a name.'); process.exit(1); }
   const data = { list, at: new Date().toISOString() };
   fs.mkdirSync(path.dirname(CHOICES_FILE), { recursive: true });
