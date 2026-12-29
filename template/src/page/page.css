@@ -45,7 +45,7 @@ header .wrap { display: flex; flex-direction: column; gap: 14px; }
 .places .n:empty { display: none; }
 .places .to-search { margin-left: auto; color: var(--link); }
 .to-search .icon { width: 22px; height: 22px; }
-@media (max-width: 560px) {
+@media (max-width: 860px) {
   /* One row to swipe; the way to Search stays in sight at its end. */
   .places { padding-right: 0; }
   .places .wrap { gap: 18px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
