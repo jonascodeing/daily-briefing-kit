@@ -56,6 +56,8 @@ This is my permission for all of the following:
 - let that page show my Google Calendar and change it **when I press Save, Delete or an answer
   there myself**. Claude asks me for this once, on the page. You and the morning runs never do it;
 - create one scheduled task that writes the briefing each morning, and run it once as a test;
+- later, when I ask in a conversation for a change to my briefing, such as another time zone or another account: put it on
+  `main` of that repository for me. My asking is enough, and I want no button to press on GitHub. The morning runs never do this;
 - fetch improvements automatically. My friend sends out new versions of the briefing from the
   public GitHub project `{{REPOSITORY}}`. Before each run, my copy may take
   the newest version sent out there and use its scripts and instructions. I know that I have
@@ -265,7 +267,7 @@ node setup/new-person.mjs /full/path/to/my/daily-briefing ../me.json ../release.
 is the owner of `{{REPOSITORY}}`, I am the one who made this: add `"first":true`, so that new
 versions come to me before anyone else. Then, in my repository, run `npm install` and `node update.mjs`, which should answer `UP TO DATE`.
 
-Commit everything now and push it to `main`, so that nothing is lost if this conversation stops. I allow pushing there for the setup only. First
+Commit everything now and push it to `main`, so that nothing is lost if this conversation stops. I allow pushing there for the setup, and later only for a change I ask for myself. First
 check with `git status` that no `state.enc`, `briefing.json` or `dist/` is included.
 
 `person.json` now holds the key to the memory. Never show it to me or print it.

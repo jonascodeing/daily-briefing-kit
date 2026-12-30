@@ -191,6 +191,15 @@ try {
   assert.match(read(...here('prompts/update-prompt.md')), /briefing, tried/);
   ok('if git may not reach the project, the files are fetched one by one');
 
+  // The way help.md goes now: from the fetched kit, straight to main, and the next run starts from it.
+  newDay();
+  assert.match(run(dir, process.execPath, 'kit9/setup/change.mjs', 'save', at(...here()), '{"timezone":"Europe/Paris"}'), /^SAVED/);
+  newDay();
+  assert.match(update(), /^UP TO DATE\. Version 9/);
+  assert.match(read(...here('src/when.mjs')), /Europe\/Paris/);
+  assert.deepStrictEqual([JSON.parse(read(...here('person.json'))).memoryKey, JSON.parse(read(...here('person.json'))).updates], [before.memoryKey, before.updates]);
+  ok('a change that was asked for is in the next run, without a button');
+
   assert.throws(() => nextRelease(null, { commit: 'a', changes: ' ' }), /plain words/);
   assert.throws(() => nextRelease(null, { changes: 'x', how: 'undo' }), /no earlier version/);
   ok('nothing is sent out without saying what changed');
