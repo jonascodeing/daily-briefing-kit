@@ -1,14 +1,20 @@
 {
-  "version": 2,
-  "commit": "7ec3bf6efd29e40c2302875b2cd7409aac37729e",
-  "sent": "2026-12-29",
-  "changes": "Projects now always has its place at the top of your briefing. The foot of the page says who makes it, with a button to support it if you want to, and feedback can also go to the maker as a private email. The setup now works with Windows as well as Mac and asks only two questions. Names like O'Neil work, and people who use both Google and Microsoft get updates too.",
+  "version": 3,
+  "commit": "4b9f267ffc0200b439c98884b7403b47c2ec7ed1",
+  "sent": "2026-12-30",
+  "changes": "New: a Bills page. It shows your subscriptions and bills from your email, what they cost and when they are due, with the way to each account page, and you can add a paper bill. It is off until you turn it on. You can now add another Gmail, Outlook, calendar or Drive on your briefing itself, or take one away: Settings, then Accounts. When you ask Claude to change something about your briefing, there is no button to press on GitHub any more. A briefing from before this version needs it one last time. The setup also shows where to switch off AI training on your chats.",
   "history": [
     {
       "version": 1,
       "commit": "93b733842c726dce07ba26d25806a36dfc308407",
       "sent": "2026-12-29",
       "changes": "The first version."
+    },
+    {
+      "version": 2,
+      "commit": "7ec3bf6efd29e40c2302875b2cd7409aac37729e",
+      "sent": "2026-12-29",
+      "changes": "Projects now always has its place at the top of your briefing. The foot of the page says who makes it, with a button to support it if you want to, and feedback can also go to the maker as a private email. The setup now works with Windows as well as Mac and asks only two questions. Names like O'Neil work, and people who use both Google and Microsoft get updates too."
     }
   ],
   "files": [
@@ -17,6 +23,10 @@
     "setup/MESSAGE.md",
     "setup/START.md",
     "setup/accounts.test.mjs",
+    "setup/asked.test.mjs",
+    "setup/bills.test.mjs",
+    "setup/change.mjs",
+    "setup/change.test.mjs",
     "setup/files/CLAUDE.md",
     "setup/files/README.md",
     "setup/files/guard.mjs",
@@ -61,9 +71,13 @@
     "template/prompts/routine-prompt.md",
     "template/prompts/update-prompt.md",
     "template/schemas/briefing.schema.json",
+    "template/src/accounts-asked.mjs",
     "template/src/accounts.mjs",
     "template/src/action-kit.mjs",
     "template/src/asks.mjs",
+    "template/src/bill-mail.mjs",
+    "template/src/billers.mjs",
+    "template/src/bills.mjs",
     "template/src/buckets.mjs",
     "template/src/calendar-api.mjs",
     "template/src/check.mjs",
@@ -93,6 +107,8 @@
     "template/src/own.mjs",
     "template/src/page-extras.mjs",
     "template/src/page-facts.mjs",
+    "template/src/page/accounts.js",
+    "template/src/page/bills.js",
     "template/src/page/cal-live.js",
     "template/src/page/calendar.js",
     "template/src/page/choices.js",
