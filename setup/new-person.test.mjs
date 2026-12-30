@@ -156,8 +156,8 @@ ok('the maker, the link for support and the address are optional and checked', (
 ok('the lock lets reading through and nothing that changes, sends or deletes', () => {
   const guard = input => spawnSync(process.execPath, [path.join(sample, '.claude/guard.mjs')], { input }).status;
   const status = tool => guard(JSON.stringify({ tool_name: tool }));
-  for (const t of ['mcp__Gmail__search_threads', 'mcp__Gmail__get_thread', 'mcp__Google_Calendar__list_events', 'mcp__claude_ai_Gmail__search_threads', 'mcp__claude-artifacts__publish_files', 'mcp__claude-code-remote__send_later']) assert.strictEqual(status(t), 0, t);
-  for (const t of ['mcp__Gmail__send_message', 'mcp__Gmail__reply', 'mcp__Gmail__create_draft', 'mcp__Gmail__untrash_thread', 'mcp__claude_ai_Gmail__send_message', 'mcp__Google_Calendar__respond_to_event', 'mcp__Google_Drive__share_file', 'mcp__Slack__post_message', 'mcp__Gmail__budget_', '']) assert.strictEqual(status(t), 2, t);
+  for (const t of ['mcp__Gmail__search_threads', 'mcp__Gmail__get_thread', 'mcp__Gmail__download_gmail_attachment', 'mcp__Google_Calendar__list_events', 'mcp__claude_ai_Gmail__search_threads', 'mcp__claude-artifacts__publish_files', 'mcp__claude-code-remote__send_later']) assert.strictEqual(status(t), 0, t);
+  for (const t of ['mcp__Google_Drive__download_gmail_attachment', 'mcp__Gmail__download_all', 'mcp__Gmail__send_message', 'mcp__Gmail__reply', 'mcp__Gmail__create_draft', 'mcp__Gmail__untrash_thread', 'mcp__claude_ai_Gmail__send_message', 'mcp__Google_Calendar__respond_to_event', 'mcp__Google_Drive__share_file', 'mcp__Slack__post_message', 'mcp__Gmail__budget_', '']) assert.strictEqual(status(t), 2, t);
   assert.strictEqual(guard('not json'), 2);
   const { hooks: { PreToolUse: [hook] } } = JSON.parse(fs.readFileSync(file('files/settings.json'), 'utf8'));
   assert.ok(new RegExp(hook.matcher).test('mcp__Gmail__send_message'));

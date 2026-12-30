@@ -114,7 +114,7 @@ export function ownerOf(thread, theirs) {
 const mostOf = votes => [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
 
 /** What the tools returned in this session, oldest first, from its own record. */
-function thisSession() {
+export function thisSession() {
   const recordOf = dir => path.join(os.homedir(), '.claude/projects', dir.replace(/[^A-Za-z0-9]/g, '-'));
   let started = process.cwd();
   while (!fs.existsSync(recordOf(started)) && started !== path.dirname(started)) started = path.dirname(started);

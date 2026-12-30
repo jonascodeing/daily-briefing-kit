@@ -21,7 +21,7 @@ const connected = email => { const a = accountOf(email); return !a || (a.kind ==
 const TZ = '{{TIME_ZONE}}';
 const STORYLINE_DAYS = 14, DONE_DAYS = 14;
 
-const fmt = ms => ms
+export const fmt = ms => ms
   ? new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(ms))
   : 'undated';
 const who = from => String(from || '').replace(/^"?([^"<]*?)"?\s*<([^>]+)>.*$/, (_, n, e) => n.trim() || e) || 'unknown';
@@ -49,7 +49,7 @@ export function lookupIds(tasks, storylines, now = new Date()) {
 export const isBulk = c => c.status === 'fyi' || (!c.benAnswer &&
   (c.latestMessage?.labelIds || []).some(l => ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS'].includes(l)));
 
-export function buildDigest(conversations, { storylines = {}, lastBriefAt = 0, now = new Date(), invitations = [], lastActions = [], record = [], settled = new Map(), projectPart = [], ownPart = [], onPage = {}, cite = null } = {}) {
+export function buildDigest(conversations, { storylines = {}, lastBriefAt = 0, now = new Date(), invitations = [], lastActions = [], record = [], settled = new Map(), projectPart = [], ownPart = [], onPage = {}, attached = [], cite = null } = {}) {
   const index = conversationIndex(conversations);
   const tickOn = key => settledMark(settled.get(key), fmt);
   // The short name the brief cites a message by (see refs.mjs): "[e12] ".
@@ -121,6 +121,7 @@ export function buildDigest(conversations, { storylines = {}, lastBriefAt = 0, n
   out.push(...projectPart);
 
   if (cite) out.push(...otherSources(cite, tickOn));
+  out.push(...attached);
 
   // Receipts, alerts and shared files: too many to lay out, but a brief may need one.
   const notices = conversations.filter(c => isBulk(c) && c.latestMessage?.internalDate > (lastBriefAt || now - 2 * 86400000) &&

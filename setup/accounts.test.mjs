@@ -14,6 +14,8 @@ const HOUR = 3600000, now = Date.now(), iso = ms => new Date(ms).toISOString();
 const ME = 'maria@gmail.com', FARM = 'maria@farm.example', CLUB = 'maria@club.example', LIVE = 'maria@outlook.com';
 const maria = { name: 'Maria', email: ME, timezone: 'America/Chicago', sources: ['mail', 'calendar', 'drive', 'outlook', 'outlookcal'], accounts: [
   { email: FARM, through: 'connection', reads: ['mail', 'drive'] }, { email: CLUB, label: 'Club', through: 'helper', reads: ['mail', 'calendar'] }, { email: LIVE, kind: 'microsoft' }] };
+/** A file as a helper seals it. */
+const seal = (data, key) => { const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', crypto.pbkdf2Sync(key, salt, 250000, 32, 'sha256'), iv); return Buffer.concat([Buffer.from('BAS1'), salt, iv, c.update(data), c.final(), c.getAuthTag()]); };
 const message = (id, thread, from, to, subject, body, at) => ({ id, threadId: thread, sender: from, toRecipients: [to].flat(), subject, snippet: body, plaintextBody: body, date: iso(at), labelIds: from.includes('maria@') ? ['SENT'] : ['INBOX'] });
 const thread = (id, ...messages) => ({ id, messageCount: messages.length, messages });
 const gmail = (says, input = { query: 'newer_than:2d' }, server = 'Gmail') => ({ tool: `mcp__${server}__search_threads`, input, says });
@@ -44,17 +46,20 @@ test('four accounts make one briefing', async () => {
     // The club's helper sends a file sealed with the briefing's key. In it, Maria answers what also reached her main mailbox.
     const { branchOf } = await import(pathToFileURL(path.join(work, 'src/mailboxes.mjs')).href), { encryptState } = await import(pathToFileURL(path.join(work, 'src/state-store.mjs')).href);
     const branch = branchOf(CLUB), { memoryKey } = JSON.parse(fs.readFileSync(path.join(work, 'person.json'), 'utf8'));
+    const slip = Buffer.from('Hall: $300 for May 8'), hidden = 'f-0123456789abcdef0123';
     const send = (threads, at = now - HOUR / 2) => {
       const file = path.join(tmp, 'box.enc'), ids = f => run('git', ['hash-object', '-w', f]).trim();
       fs.writeFileSync(file, encryptState({ version: 1, email: CLUB, exportedAt: iso(at), threads, events: [{ summary: 'Choir night', status: 'confirmed', start: { dateTime: iso(now + 31 * HOUR) }, end: { dateTime: iso(now + 32 * HOUR) }, attendees: [] }] }, memoryKey));
       fs.writeFileSync(path.join(tmp, 'account.enc'), fs.readFileSync(file));
       const index = { GIT_INDEX_FILE: path.join(tmp, `index-${crypto.randomUUID()}`) };
       run('git', ['update-index', '--add', '--cacheinfo', `100644,${ids(file)},account.enc`], index);
+      fs.writeFileSync(file, seal(slip, memoryKey));
+      run('git', ['update-index', '--add', '--cacheinfo', `100644,${ids(file)},${hidden}`], index);
       run('git', ['push', '-q', '--force', 'origin', `${run('git', ['commit-tree', run('git', ['write-tree'], index).trim(), '-m', 'x']).trim()}:refs/heads/${branch}`]);
     };
     const own = (m, more) => ({ id: m.id, threadId: m.threadId, from: m.sender, to: m.toRecipients.join(', '), subject: m.subject, date: m.date, body: m.plaintextBody, snippet: m.snippet, labelIds: m.labelIds, attachments: [], ...more });
     const ask = message('m4', 'c1', 'Rosa Lind <rosa@choir.example>', [CLUB, ME], 'Concert hall', 'Can we book the hall for May?', now - 20 * HOUR);
-    send([{ id: 'c1', messages: [own({ ...ask, id: 'k1' }, { messageId: '<hall@choir.example>' }), own(message('k2', 'c1', CLUB, 'rosa@choir.example', 'Re: Concert hall', 'Yes, book it.', now - 10 * HOUR), { messageId: '<yes@club.example>', inReplyTo: '<hall@choir.example>', references: '<hall@choir.example>' })] }]);
+    send([{ id: 'c1', messages: [own({ ...ask, id: 'k1' }, { messageId: '<hall@choir.example>', attachments: [{ filename: 'Hall prices.txt', size: 20, file: hidden }] }), own(message('k2', 'c1', CLUB, 'rosa@choir.example', 'Re: Concert hall', 'Yes, book it.', now - 10 * HOUR), { messageId: '<yes@club.example>', inReplyTo: '<hall@choir.example>', references: '<hall@choir.example>' })] }]);
     const results = [gmail({ threads: [mine, ...farm, thread('a4', { ...ask, id: 'm9', threadId: 'a4' })] }), { summary: ME, events: [] }, { asked: "modifiedTime > 'x'", files: [] }, ...fromMicrosoft({ now }).slice(0, 2)];
     received(results, {});
     node('save-connector-results', '--fresh');
@@ -62,6 +67,10 @@ test('four accounts make one briefing', async () => {
     for (const [email, n] of [[ME, 2], [FARM, 2], [CLUB, 2], [LIVE, 1]]) assert.match(log, new RegExp(`${email}: ${n} messages`), log);
     const digest = read('threads.md'), hall = digest.slice(digest.indexOf('Concert hall'));
     assert.match(hall.slice(0, 1200), /Yes, book it\./, 'an answer from another mailbox is seen');
+    // The file came with it, sealed, and is opened only when it is asked for.
+    assert.match(log, /FILES IN MAIL: 1, 1 of them new/); assert.match(digest, /- \[a1\] .*Rosa Lind: "Hall prices\.txt", with \[e\d+\] "Concert hall" \| NEW \| is here/);
+    const opened = node('attached', 'a1').match(/read (\/\S+a1\.txt)/)?.[1];
+    assert.equal(fs.readFileSync(opened, 'utf8'), String(slip));
     const rows = JSON.parse(fs.readFileSync(path.join(work, 'briefing.json'), 'utf8')).sections.mail.rows;
     assert.equal(rows.filter(r => r.s === 'Concert hall').length, 1);
     assert.equal(rows.find(r => r.s === 'Concert hall').w, 0, 'and it no longer wants one');
@@ -123,6 +132,8 @@ test('the page with the steps names every account, and holds no key of the brief
     const helpers = [{ email: CLUB, label: 'Club', reads: ['mail', 'calendar'] }], page = accountsPage({ helpers, calendars: [FARM], main: ME, repo: 'maria/daily-briefing' });
     assert.match(page, /Part 1 of 3: Make a key[\s\S]*Part 2 of 3: Connect maria@club\.example[\s\S]*It also takes the events of its calendar[\s\S]*Part 3 of 3: Share the calendar of maria@farm\.example[\s\S]*Make changes to events/);
     assert.ok(!page.includes(memoryKey)); assert.doesNotMatch(page, /undefined|\{\{|__\w+__/);
+    const again = accountsPage({ helpers, calendars: [], main: ME, repo: 'maria/daily-briefing', again: true });
+    assert.match(again, /Part 1 of 2: Take the old text[\s\S]*Part 2 of 2: Renew maria@club\.example[\s\S]*Don’t make a second one/); assert.doesNotMatch(again, /undefined|\{\{|__\w+__|projects\/create|projects%2Fcreate/);
     const sharing = accountsPage({ helpers: [], calendars: [FARM], main: ME, repo: 'maria/daily-briefing' });
     assert.match(sharing, /Part 1 of 1/); assert.doesNotMatch(sharing, /Make a key|Is this safe/);
   } finally { shop.close(); }

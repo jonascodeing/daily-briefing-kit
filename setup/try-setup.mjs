@@ -60,7 +60,7 @@ async function questions({ browser, url, find, seed }) {
 
   // Straight through on each computer: what Claude is told must be what was chosen.
   for (const [platform, computer, plan, training] of [['MacIntel', 'Mac', 'Personal', true], ['Win32', 'Windows', 'Personal', false], ['MacIntel', 'Mac', 'Business', null]]) {
-    const where = `the setup on ${computer}, ${plan}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce' }), page = await ctx.newPage();
+    const where = `the setup on ${computer}, ${plan}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce', timezoneId: 'America/Denver' }), page = await ctx.newPage();
     page.setDefaultTimeout(5000);
     await page.addInitScript(p => { Object.defineProperty(navigator, 'platform', { get: () => p }); Object.defineProperty(navigator, 'userAgentData', { get: () => undefined }); }, platform);
     try {

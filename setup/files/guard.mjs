@@ -39,7 +39,8 @@ if (!/^(claude-|ccd_)/.test(server || '')) {
     mark();
     process.exit(0);
   }
-  if (!server || !/^(get|list|search|read|fetch)_/.test(name)) refuse(`this briefing only reads. ${tool || 'An unreadable call'} could change something.`);
+  // A file attached to a mail comes with a tool of its own, which only reads as well.
+  if (!server || !(/^(get|list|search|read|fetch)_/.test(name) || (name === 'download_gmail_attachment' && CONNECTIONS.mail.test(server)))) refuse(`this briefing only reads. ${tool || 'An unreadable call'} could change something.`);
   const source = Object.keys(CONNECTIONS).find(id => CONNECTIONS[id].test(server));
   if (!source || !chosen.includes(source)) refuse(`reading ${server} was not chosen for this briefing. Carry on without it.`);
 }

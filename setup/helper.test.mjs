@@ -19,17 +19,18 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-helper-')), copy = p
 copyFor(copy, { name: 'Maria', email: 'maria@gmail.com', timezone: 'America/Chicago', sources: ['mail', 'calendar', 'drive'], accounts: [{ email: FARM, through: 'helper', reads: ['mail', 'calendar', 'drive'] }] });
 fs.symlinkSync(path.resolve(import.meta.dirname, '../node_modules'), path.join(copy, 'node_modules'));
 const from = f => import(pathToFileURL(path.join(copy, 'src', f)).href);
-const { helperText } = await from('helper/text.mjs'), { decryptState } = await from('state-store.mjs'), { branchOf, loadBoxes, mailIn } = await from('mailboxes.mjs');
+const { helperText } = await from('helper/text.mjs'), { decryptState, encryptState, unseal } = await from('state-store.mjs'), { branchOf, loadBoxes, mailIn } = await from('mailboxes.mjs');
 const { loadConnectorMessages } = await from('gmail-api.mjs'), { dedupeMessages, groupConversations, reconcileThreadStatus } = await from('continuity.mjs');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const bytes = b => Array.from(b, x => (x > 127 ? x - 256 : x)), buffer = a => Buffer.from(a.map(x => x & 255));
 /** A mail as Google hands it out. */
-const mail = (id, thread, sender, to, subject, body, at, headers = {}, more = {}) => ({ id, thread, at, getId: () => id, getFrom: () => sender, getTo: () => to, getCc: () => '', getReplyTo: () => '', getSubject: () => subject, getDate: () => new Date(at), getPlainBody: () => body, getHeader: n => headers[n] || '', isDraft: () => Boolean(more.draft), isInTrash: () => false, getAttachments: () => [{ getName: () => 'quote.pdf' }] });
+const mail = (id, thread, sender, to, subject, body, at, headers = {}, more = {}) => ({ id, thread, at, getId: () => id, getFrom: () => sender, getTo: () => to, getCc: () => '', getReplyTo: () => '', getSubject: () => subject, getDate: () => new Date(at), getPlainBody: () => body, getHeader: n => headers[n] || '', isDraft: () => Boolean(more.draft), isInTrash: () => false, getAttachments: () => (more.files || []).map(f => ({ getName: () => f.name, getContentType: () => 'application/octet-stream', getSize: () => f.size || f.data.length, getBytes: () => { more.opened?.push(f.name); if (f.breaks) throw new Error('out of memory'); return bytes(f.data); } })) });
 
 /** Google and GitHub for one account. `person` is what person.json holds there. */
 function world({ mails, person, account = FARM, key = KEY, reads = ['mail', 'calendar', 'drive'] }) {
   const git = { blobs: new Map(), trees: new Map(), commits: new Map(), refs: new Map() }, calls = [], logs = [], triggers = [], read = new Set();
+  const notes = new Map();
   const threads = () => [...new Set(mails.map(m => m.thread))].map(id => { const list = mails.filter(m => m.thread === id).sort((a, b) => a.at - b.at); return { getId: () => id, getLastMessageDate: () => new Date(list.at(-1).at), getMessageCount: () => list.length, getMessages: () => { read.add(id); return list; }, list }; });
   const search = (q, start, max) => threads().filter(t => (/category:promotions/.test(q) && !/-category/.test(q) ? t.getId() === 'offer' : /^category:/.test(q) ? false : /in:sent/.test(q) ? t.list.some(m => m.getFrom().includes(account)) : t.list.at(-1).at > Date.now() - Number(q.match(/newer_than:(\d+)d/)[1]) * DAY)).slice(start, start + max);
   const blob = data => ({ getBytes: () => bytes(data), getDataAsString: () => Buffer.from(data).toString('utf8') });
@@ -39,7 +40,8 @@ function world({ mails, person, account = FARM, key = KEY, reads = ['mail', 'cal
     console: { log: x => logs.push(String(x)) }, Session: { getEffectiveUser: () => ({ getEmail: () => account }), getScriptTimeZone: () => 'America/Chicago' },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     ScriptApp: { getProjectTriggers: () => [...triggers], deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1), newTrigger: name => { const t = { getHandlerFunction: () => name }, b = { timeBased: () => b, everyHours: n => { t.every = n; return b; }, after: () => b, create: () => triggers.push(t) }; return b; } },
-    GmailApp: { search, getAliases: () => ['orders@farm.example'] },
+    GmailApp: { search, getAliases: () => ['orders@farm.example'], getMessageById: id => mails.find(m => m.id === id) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => notes.get(k) ?? null, setProperty: (k, v) => notes.set(k, v), deleteProperty: k => notes.delete(k) }) },
     CalendarApp: { getDefaultCalendar: () => ({ getEvents: () => [{ isAllDayEvent: () => false, getTitle: () => 'Market', getStartTime: () => new Date(Date.now() + DAY), getEndTime: () => new Date(Date.now() + DAY + HOUR), getLocation: () => 'Square', getDescription: () => '', getMyStatus: () => 'INVITED', getGuestList: () => [{ getEmail: () => 'joan@seed.example', getName: () => 'Joan' }] }] }) },
     DriveApp: { searchFiles: () => { let n = 1; return { hasNext: () => n-- > 0, next: () => ({ getId: () => 'd9', getName: () => 'Prices', getMimeType: () => 'application/vnd.google-apps.spreadsheet', getLastUpdated: () => new Date(), getUrl: () => 'https://docs.google.com/spreadsheets/d/d9/edit' }) }; } },
     Utilities: {
@@ -67,7 +69,8 @@ function world({ mails, person, account = FARM, key = KEY, reads = ['mail', 'cal
   vm.createContext(context);
   vm.runInContext(helperText({ email: FARM, reads }, REPO).replace('PASTE THE KEY HERE', key), context);
   const sent = () => { const at = git.refs.get(branchOf(FARM)); return at && Buffer.from(git.blobs.get(git.trees.get(git.commits.get(at).tree)[0].sha), 'base64'); };
-  return { context, git, calls, logs, triggers, read, sent, run: name => vm.runInContext(`${name}()`, context) };
+  const files = () => git.trees.get(git.commits.get(git.refs.get(branchOf(FARM))).tree).slice(1).map(f => [f.path, Buffer.from(git.blobs.get(f.sha), 'base64')]);
+  return { context, git, calls, logs, triggers, read, sent, files, notes, run: name => vm.runInContext(`${name}()`, context) };
 }
 
 const now = Date.now(), person = JSON.parse(fs.readFileSync(path.join(copy, 'person.json'), 'utf8'));
@@ -126,6 +129,52 @@ test('an hour later it reads only what is new, and leaves one version behind', (
   assert.equal(w.triggers.length, 1);
 });
 
+test('attached files go along, sealed, once each, and without what nobody needs', () => {
+  const quote = crypto.randomBytes(70001), opened = [], mails = [
+    mail('1', 't1', 'Joan <joan@seed.example>', FARM, 'Fence', 'See attached.', now - 2 * DAY, {}, { opened, files: [{ name: 'Quote.pdf', data: quote }, { name: 'image001.png', data: crypto.randomBytes(40000) }, { name: 'film.mov', data: quote }, { name: 'plan.pdf', data: quote, size: 11e6 }] }),
+    mail('2', 't2', 'Tomas <tomas@seed.example>', FARM, 'Dates', 'Here.', now - DAY, {}, { opened, files: [{ name: 'dates.csv', data: Buffer.from('day,what\n4 Jan,Seeds 🌻') }] }),
+    mail('3', 'offer', 'Seed & Soil <news@soil.example>', FARM, 'Half price', 'Only today', now - HOUR, {}, { opened, files: [{ name: 'offer.pdf', data: quote }] }),
+    mail('4', 't4', 'Joan <joan@seed.example>', FARM, 'Old', 'Old one', now - 20 * DAY, {}, { opened, files: [{ name: 'old.pdf', data: quote }] }), mail('5', 't4', `Maria <${FARM}>`, 'joan@seed.example', 'Re: Old', 'Thanks', now - 3 * HOUR)
+  ], w = world({ mails, person: () => person });
+  w.run('start');
+  assert.deepEqual(opened, ['dates.csv', 'Quote.pdf'], 'the newest first');
+  const data = decryptState(w.sent(), person.memoryKey), a = data.threads.flatMap(t => t.messages).find(m => m.id === '1').attachments;
+  assert.deepEqual(a.map(f => [f.filename, Boolean(f.file)]), [['Quote.pdf', true], ['image001.png', false], ['film.mov', false], ['plan.pdf', false]]);
+  const sent = new Map(w.files());
+  assert.equal(sent.size, 2);
+  assert.ok([...sent.keys()].every(n => /^f-[0-9a-f]{20}$/.test(n)), 'the names give nothing away');
+  assert.ok(unseal(sent.get(a[0].file), person.memoryKey).equals(quote));
+  const box = [{ email: FARM, data }], [m] = loadConnectorMessages('', person.email, mailIn(box)).filter(x => x.gmailMessageId === '1');
+  assert.equal(m.attached[0].file, a[0].file);
+  // An hour later nothing is sent twice, a new one is, and what belongs to deleted mail is gone.
+  opened.length = 0; mails.splice(1, 1); mails.push(mail('6', 't6', 'Joan <joan@seed.example>', FARM, 'Bill', 'Bill', now, {}, { opened, files: [{ name: 'bill.docx', data: quote }] }));
+  w.run('send');
+  assert.deepEqual(opened, ['bill.docx']);
+  assert.equal(w.files().length, 2); assert.ok(w.files().some(([n]) => n === a[0].file));
+});
+
+test('a file it cannot take holds up neither the mail nor the other files', () => {
+  const mails = [mail('1', 't1', 'Joan <joan@seed.example>', FARM, 'Big', 'Big', now - HOUR, {}, { files: [{ name: 'big.pdf', data: Buffer.from('x'), breaks: true }] }), mail('2', 't2', 'Joan <joan@seed.example>', FARM, 'Small', 'Small', now - 2 * HOUR, {}, { files: [{ name: 'small.pdf', data: Buffer.from('%PDF') }] })], w = world({ mails, person: () => person });
+  w.run('start');
+  assert.equal(decryptState(w.sent(), person.memoryKey).threads.length, 2);
+  assert.equal(w.files().length, 1); assert.equal(w.notes.has('trying'), false);
+  // Google stops a script that takes too long, without a word. The file it was at is left out the next time.
+  const [name] = w.files()[0], x = world({ mails, person: () => person });
+  x.notes.set('trying', name);
+  x.run('start');
+  assert.equal(x.files().length, 0); assert.equal(decryptState(x.sent(), person.memoryKey).threads.length, 2);
+});
+
+test('what an older text sent is read anew', () => {
+  const w = world({ mails: [mail('1', 't1', 'Joan <joan@seed.example>', FARM, 'Fence', 'x', now - HOUR, {}, { files: [{ name: 'q.pdf', data: Buffer.from('%PDF') }] })], person: () => person });
+  w.run('start');
+  const at = w.git.trees.get(w.git.commits.get(w.git.refs.get(branchOf(FARM))).tree), old = decryptState(w.sent(), person.memoryKey);
+  old.version = 1; old.threads[0].messages[0].attachments = [{ filename: 'q.pdf' }];
+  w.git.blobs.set(at[0].sha, encryptState(old, person.memoryKey, { compress: true }).toString('base64')); at.length = 1;
+  w.run('send');
+  assert.equal(w.files().length, 1);
+});
+
 test('it stops by itself when the account is no longer wanted', () => {
   let wanted = person;
   const w = world({ mails: box(), person: () => wanted });
@@ -145,7 +194,7 @@ test('mistakes are said in words', () => {
 
 test('the text asks Google for no more than was chosen, and names no key', () => {
   const only = helperText({ email: FARM, reads: ['mail'] }, REPO), files = helperText({ email: FARM, reads: ['drive'] }, REPO), all = helperText({ email: FARM, reads: ['mail', 'calendar', 'drive'] }, REPO);
-  assert.doesNotMatch(only, /CalendarApp|DriveApp|__\w+__|\/\/#/); assert.doesNotMatch(files, /GmailApp|the mail of/); assert.match(all, /CalendarApp[\s\S]*DriveApp/); assert.doesNotMatch(all, /__\w+__|\/\/#/);
+  assert.doesNotMatch(only, /CalendarApp|DriveApp|__\w+__|\/\/#/); assert.doesNotMatch(files, /GmailApp|the mail of|ttached/); assert.match(all, /CalendarApp[\s\S]*DriveApp/); assert.doesNotMatch(all, /__\w+__|\/\/#/);
   for (const t of [only, files, all]) { assert.ok(!t.includes(person.memoryKey)); assert.doesNotMatch(t, /sendEmail|createDraft|\.reply|forward\(|moveTo|markRead|addLabel|setTrashed|deleteEvent|MailApp/); new vm.Script(t); }
   assert.match(only, /^\/\/ The key[^\n]*\nvar KEY = 'PASTE THE KEY HERE';/); assert.match(only, /^function start\(\)/m); assert.equal(only.match(/^function (\w+)/m)[1], 'start', 'Run starts the first one');
 });

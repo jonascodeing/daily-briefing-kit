@@ -158,5 +158,5 @@ export function linkNames(m, tagOf, kinds = null) {
 }
 
 /** Attached files worth naming beside the email they are in: no logos, no calendar notices. */
-export const attachedTo = (messages, most = 2) => [...new Set([...messages].reverse().flatMap(m => m.attachments || []))]
-  .filter(n => !/^(?:image|img|logo|icon|outlook-|~)[^/]*\.(?:png|jpe?g|gif)$|\.(?:ics|vcf|p7s|asc)$|^(?:noname|smime)/i.test(n)).slice(0, most);
+export const isDecoration = n => /^(?:image|img|logo|icon|outlook-|~)[^/]*\.(?:png|jpe?g|gif)$|\.(?:ics|vcf|p7s|asc)$|^(?:noname|smime)/i.test(n);
+export const attachedTo = (messages, most = 2) => [...new Set([...messages].reverse().flatMap(m => m.attachments || []))].filter(n => !isDecoration(n)).slice(0, most);

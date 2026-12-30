@@ -18,7 +18,7 @@ const MICROSOFT = 'A private account (Outlook.com, Hotmail, Live) works right aw
 export const SOURCES = [
   {
     id: 'mail', what: 'mail', from: 'Google', name: 'Gmail', connector: 'Gmail',
-    reads: 'Your Gmail: what came in and what you sent in the last two weeks, and older messages of a conversation that is still going on.',
+    reads: 'Your Gmail: what came in and what you sent in the last two weeks, and older messages of a conversation that is still going on. It opens an attached file, such as a quote or an invoice, only if it matters for something in your briefing, and leaves alone what looks private to someone else.',
     use: 'It finds what is waiting for an answer and by when, and sorts new mail into buckets on your page.',
     safe: NO_MAIL_SENT
   },
@@ -36,7 +36,7 @@ export const SOURCES = [
   },
   {
     id: 'outlook', what: 'mail', from: 'Microsoft', name: 'Outlook email', connector: 'Microsoft 365',
-    reads: 'Your Outlook email: what came in and what you sent in the last two weeks.',
+    reads: 'Your Outlook email: what came in and what you sent in the last two weeks. Of attached files it sees only the names.',
     use: 'It is treated the same as Gmail: what waits for an answer, and new mail sorted into buckets.',
     safe: NO_MAIL_SENT, needs: MICROSOFT
   },
@@ -79,7 +79,7 @@ export const SAFETY = [
 
 /** For further Google accounts that Claude cannot connect itself (src/helper/script.js). */
 export const HELPER = {
-  reads: 'Once an hour a small script in that Google account takes the mail of the last two weeks, received and sent, scrambles it and puts it in your private GitHub folder, in place of what was there before. So an answer you send from that mailbox counts here too.',
+  reads: 'Once an hour a small script in that Google account takes the mail of the last two weeks, received and sent, with the files attached to it, scrambles it and puts it in your private GitHub folder, in place of what was there before. So an answer you send from that mailbox counts here too.',
   also: { calendar: 'the events of its calendar for the next month', drive: 'the names of the files that were changed in the last week' },
   safe: 'It is a script of your own, and you can read every line. It sends nothing to anyone else, and it changes nothing in that account.',
   needs: 'Google gives such a script one permission for all of Gmail, sending and deleting included. It uses only reading. If that is a work account, your company may have switched such scripts off.'

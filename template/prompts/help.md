@@ -111,9 +111,23 @@ that is with neither cannot be. Never suggest forwarding: the answers sent from 
 | It cannot be opened | The memory's key has changed. It mends itself within the hour. If not, press **Run** as above |
 | There is no Run, or Google says it is blocked | The company has switched such scripts off. Their administrator can allow it. Until then that account cannot be read |
 
+**When a script needs its new text** (a new version of it, or `reads` of that account changed): `node src/helper/page.mjs --again` makes
+the page for that, with every press. Publish it as above. The old text stays in use until then, and nothing is lost.
+
 **Taking one away:** take it out of `accounts`. Within an hour its script removes what it sent and switches itself off. {{NAME}} can
 then delete the project at https://script.google.com and, once no account needs it, the key "Daily briefing accounts" at
 https://github.com/settings/personal-access-tokens .
+
+## Files in emails
+
+A quote, an invoice or a form attached to a mail is opened if it matters for something in the briefing, and left alone if it looks private
+to someone else. PDF files, pictures, Word, Excel, PowerPoint and plain text can be read. Outlook gives only the names of files.
+
+- **"Read the files in my emails", or a run says that the lock has to be renewed:** the lock of a copy set up before version 4 does not
+  let them through, and an update never changes the lock. Tell {{NAME}} what `src/sources.mjs` says about their mail, in full. After a clear yes do "Change a
+  detail" with `sources` as it is now. It says that the lock is brought up to date, and nothing else.
+- **A further account that sends its mail itself** needs the new text in its script once: see "When a script needs its new text" under
+  "Another account". It sends files of the last two weeks, up to 10 MB each and 60 MB together, the newest first.
 
 ## Text messages
 

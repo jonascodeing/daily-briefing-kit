@@ -6,6 +6,8 @@
  *   node src/helper/page.mjs                     writes dist/accounts.html
  *   node src/helper/page.mjs --calendars a@x,b@y also shows how to share these accounts' calendars
  *                                                with the main one
+ *   node src/helper/page.mjs --again             for accounts that are connected already and need the new
+ *                                                text in their script (a new version, or other choices)
  *
  * Moving pictures (guide.js) show what to press where it is not obvious.
  *
@@ -38,6 +40,18 @@ const pictures = (repo, main) => ({
     { at: 'script.google.com', say: 'Paste: **Command** and **V**, or **Ctrl** and **V**. The old words are gone and a long text stands there.', body: [{ t: 'code', x: '// Sends this mailbox to my briefing' }, { t: 'keys', x: ['⌘ or Ctrl', 'V'], hit: 1 }] },
     { at: 'script.google.com', say: 'Press the small disk above the text, **Save**.', body: [{ t: 'btn', x: 'Save', hit: 1 }, { t: 'code', x: '// Sends this mailbox to my briefing' }] }
   ],
+  old: [
+    { at: 'script.google.com', say: 'Press the project you made for the briefing. It is mostly called **Untitled project**.', body: [{ t: 'h', x: 'My projects' }, { t: 'row', x: 'Untitled project', hit: 1 }] },
+    { at: 'script.google.com', say: 'Click into the text.', body: [{ t: 'code', x: '// The key for your briefing’s folder\nvar KEY = \'github_pat_…\';', hit: 1 }] },
+    { at: 'script.google.com', say: 'Select everything: **Command** and **A** on a Mac, **Ctrl** and **A** on other computers.', body: [{ t: 'code', x: '// The key for your briefing’s folder\nvar KEY = \'github_pat_…\';' }, { t: 'keys', x: ['⌘ or Ctrl', 'A'], hit: 1 }] },
+    { at: 'script.google.com', say: 'Copy it: **Command** and **C**, or **Ctrl** and **C**.', body: [{ t: 'code', x: '// The key for your briefing’s folder\nvar KEY = \'github_pat_…\';' }, { t: 'keys', x: ['⌘ or Ctrl', 'C'], hit: 1 }] }
+  ],
+  renew: [
+    { at: 'script.google.com', say: 'Click into the text.', body: [{ t: 'code', x: '// The key for your briefing’s folder\nvar KEY = \'github_pat_…\';', hit: 1 }] },
+    { at: 'script.google.com', say: 'Select everything: **Command** and **A**, or **Ctrl** and **A**.', body: [{ t: 'code', x: '// The key for your briefing’s folder\nvar KEY = \'github_pat_…\';' }, { t: 'keys', x: ['⌘ or Ctrl', 'A'], hit: 1 }] },
+    { at: 'script.google.com', say: 'Paste: **Command** and **V**, or **Ctrl** and **V**. The new text takes the place of the old one.', body: [{ t: 'code', x: '// The key for your briefing’s folder\nvar KEY = \'github_pat_…\';' }, { t: 'keys', x: ['⌘ or Ctrl', 'V'], hit: 1 }] },
+    { at: 'script.google.com', say: 'Press the small disk above the text, **Save**.', body: [{ t: 'btn', x: 'Save', hit: 1 }, { t: 'code', x: '// The key for your briefing’s folder' }] }
+  ],
   allow: email => [
     { at: 'script.google.com', say: 'Press **Run**, above the text.', body: [{ t: 'btn', x: '▷ Run', hit: 1 }, { t: 'code', x: '// Sends this mailbox to my briefing' }] },
     { at: 'script.google.com', say: 'Google asks for your permission. Press **Review permissions**.', body: [{ t: 'h', x: 'Authorization required' }, { t: 'btn', x: 'Review permissions', c: 'blue', hit: 1 }] },
@@ -68,20 +82,25 @@ export const keyLink = repo => `https://github.com/settings/personal-access-toke
 const out = (href, words) => `<p><a class="go" href="${esc(href)}" target="_blank" rel="noopener">${words}</a></p>`;
 const steps = list => `<ol>${list.map(([title, body]) => `<li><div><h3>${title}</h3>${body}</div></li>`).join('')}</ol>`;
 
-export function accountsPage({ helpers, calendars, main, repo }) {
+export function accountsPage({ helpers, calendars, main, repo, again = false }) {
   const parts = [], show = pictures(repo, main);
-  if (helpers.length) parts.push(['Make a key', `<p class="lead">The key lets your other accounts put what they send in your private folder on GitHub. You make it once${helpers.length > 1 ? ', for all of them' : ''}. It opens this one folder and nothing else.</p>` + steps([
+  const home = email => inAccount(email, 'https://script.google.com/home');
+  if (helpers.length && again) parts.push(['Take the old text', `<p class="lead">Your key stands in the script you already have. This gets it from there, so that you need no new one.</p>` + steps([
+    ['Open your script and copy all of it', `${out(home(helpers[0].email), 'Open Google')}<p>At the top right it must say <b>${esc(helpers[0].email)}</b>.</p>${picture(show.old)}`],
+    ['Paste it here', `<label for="key">The old text</label><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste here"><p class="said" id="key-said" role="status">Only the key in it is used. It stays in this window, is added to the text you copy below, and is sent nowhere else.</p><p class="small">No key in it? <a href="${esc(keyLink(repo))}" target="_blank" rel="noopener">Make a new one</a> and paste that. It needs the folder <b>${esc(repo.split('/')[1])}</b>, and <b>Read and write</b> for <b>Contents</b>.</p>`]
+  ])]);
+  else if (helpers.length) parts.push(['Make a key', `<p class="lead">The key lets your other accounts put what they send in your private folder on GitHub. You make it once${helpers.length > 1 ? ', for all of them' : ''}. It opens this one folder and nothing else.</p>` + steps([
     ['Open the page for a new key', `${out(keyLink(repo), 'Open GitHub')}<p>Sign in if it asks. The name is filled in already. If it is not, write <b>Daily briefing accounts</b>.</p>`],
     ['Choose these three things', `${picture(show.choose)}<p>Some of it may be filled in already. Leave everything else as it is.</p>`],
     ['Make it and copy it', picture(show.make)],
     ['Paste it here', '<label for="key">Your key</label><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><p class="said" id="key-said" role="status">It stays in this window. It is added to the text you copy below, and sent nowhere else.</p>']
   ])]);
-  helpers.forEach((a, i) => parts.push([`Connect ${esc(a.email)}`, `<p class="lead">${esc(helperReads(a.reads))}</p>` + steps([
+  helpers.forEach((a, i) => parts.push([`${again ? 'Renew' : 'Connect'} ${esc(a.email)}`, `<p class="lead">${esc(helperReads(a.reads))}</p>` + steps([
     ['Copy the text', `<p><button type="button" class="copy" data-text="${i}">Copy the text for ${esc(a.label)}</button></p><p class="said" role="status"></p><details><summary>See the text</summary><pre tabindex="0" id="text-${i}">${esc(helperText(a, repo))}</pre></details>`],
-    ['Open an empty script in that account', `${out(inAccount(a.email, 'https://script.google.com/home/projects/create'), 'Open Google')}<p>At the top right it must say <b>${esc(a.email)}</b>. If Google shows a start page, press <b>New project</b>.</p>`],
-    ['Put the text there', picture(show.paste)],
-    ['Press Run', `${picture(show.allow(a.email))}<p class="small">Only do this for the text you copied from this page. A warning like this about anything else is a good reason to stop.</p>`],
-    ['Wait for DONE', '<p>It appears below the text, with how many messages were sent. With a full mailbox this takes a few minutes. After that it works by itself, and you can close that page.</p><p class="small">If red words appear instead, they say what to do. If they do not, copy them to Claude. They never hold a mail.</p>']
+    again ? ['Open the script you have there', `${out(home(a.email), 'Open Google')}<p>At the top right it must say <b>${esc(a.email)}</b>. Press the project you made for the briefing, mostly called <b>Untitled project</b>. Don’t make a second one.</p>`] : ['Open an empty script in that account', `${out(inAccount(a.email, 'https://script.google.com/home/projects/create'), 'Open Google')}<p>At the top right it must say <b>${esc(a.email)}</b>. If Google shows a start page, press <b>New project</b>.</p>`],
+    again ? ['Put the new text in place of the old', picture(show.renew)] : ['Put the text there', picture(show.paste)],
+    ['Press Run', `${again ? '<p>If Google asks for nothing, that is fine: go on.</p>' : ''}${picture(show.allow(a.email))}<p class="small">Only do this for the text you copied from this page. A warning like this about anything else is a good reason to stop.</p>`],
+    ['Wait for DONE', '<p>It appears below the text, with how many messages were sent. With a full mailbox this takes a few minutes, and attached files may take a little longer. After that it works by itself, and you can close that page.</p><p class="small">If red words appear instead, they say what to do. If they do not, copy them to Claude. They never hold a mail.</p>']
   ])]));
   if (calendars.length) parts.push([calendars.length > 1 ? 'Share your other calendars' : `Share the calendar of ${esc(calendars[0])}`, `<p class="lead">Shared with your main account, ${calendars.length > 1 ? 'they show' : 'it shows'} on your briefing, and you can change ${calendars.length > 1 ? 'them' : 'it'} there too. ${calendars.length > 1 ? 'Do this for each of them' : 'You do this once'}, on a computer.</p>` + steps([
     ['Open its settings', `${calendars.map(c => out(inAccount(c, 'https://calendar.google.com/calendar/u/0/r/settings'), `Open Calendar for ${esc(c)}`)).join('')}${picture(show.share)}`],
@@ -90,7 +109,7 @@ export function accountsPage({ helpers, calendars, main, repo }) {
   ])]);
   const last = parts.length;
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Connect your other accounts</title>
+<html lang="en"><head><meta charset="utf-8"><title>${again ? 'Renew your other accounts' : 'Connect your other accounts'}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <style>:root{color-scheme:light;--ink:#1d1d1f;--soft:#6e6e73;--blue:#0071e3;--link:#0066cc;--grey:#f5f5f7;--line:#d2d2d7}
 *{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--grey);color:var(--ink);font:17px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em;-webkit-font-smoothing:antialiased;overflow-x:clip;overflow-wrap:anywhere}
@@ -106,7 +125,7 @@ button,.go{font:inherit;letter-spacing:inherit;font-weight:500;min-height:46px;p
 footer.in{text-align:center;padding:clamp(48px,8vw,80px) 20px}footer p{color:var(--soft);margin-top:10px}.safe{margin-top:14px}.safe summary{color:var(--ink)}@media(max-width:560px){button:not(.alt):not(.g button),.go{width:100%}.body p:has(>.go),.body p:has(>.copy){width:100%}.body p .go+.go{margin-top:10px}}
 .body>ol>li>div>*{max-width:100%}.guide{width:100%}
 ${beside('guide.css')}</style></head><body>
-<header><div class="in"><h1>Connect your other accounts.</h1><p>${last > 1 ? `${last} short parts, one after the other` : 'One short part'}. A computer is easiest.</p></div></header>
+<header><div class="in"><h1>${again ? 'Renew your other accounts.' : 'Connect your other accounts.'}</h1><p>${last > 1 ? `${last} short parts, one after the other` : 'One short part'}. A computer is easiest.</p></div></header>
 <main class="in">
 ${parts.map(([title, body], i) => `<details class="part" id="part-${i + 1}" open><summary aria-label="Part ${i + 1} of ${last}: ${title}"><span class="no">${i + 1}</span><h2>${title}</h2></summary><div class="body">${body}<button type="button" class="next">${i + 1 < last ? `Done. Next: ${parts[i + 1][0][0].toLowerCase()}${parts[i + 1][0].slice(1)}` : 'Done'}</button></div></details>`).join('\n')}
 ${helpers.length ? `<details class="part safe"><summary><h2>Is this safe?</h2></summary><div class="body"><p><b>${esc(HELPER.safe)}</b></p><br>${helpers.some(a => a.reads.includes('mail')) ? `<p>${esc(HELPER.needs)}</p><br>` : ''}<p>The key stands in your own script, in your own Google account, and opens only your briefing’s folder. To stop, tell Claude. Within an hour the script takes away what it sent and switches itself off.</p></div></details>` : ''}
@@ -118,13 +137,13 @@ for(const g of document.querySelectorAll('.guide'))g.replaceWith(makeGuide(JSON.
 const parts=[...document.querySelectorAll('.part[id]')],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 parts.slice(1).forEach(p=>{p.open=false});
 document.addEventListener('click',e=>{const b=e.target.closest('.next');if(!b)return;const p=b.closest('.part'),n=parts[parts.indexOf(p)+1];p.classList.add('ok');p.open=false;if(n)n.open=true;(n||document.getElementById('end')).scrollIntoView({behavior:calm?'auto':'smooth',block:n?'start':'center'});if(n)n.querySelector('summary').focus({preventScroll:true})});
-const key=document.getElementById('key'),good=()=>/^(github_pat_|gh[a-z]_)\\w{20,}$/.test(key.value.trim()),note=document.getElementById('key-said'),stays='It stays in this window. It is added to the text you copy below, and sent nowhere else.';
-if(key)key.addEventListener('input',()=>{note.textContent=good()?'That looks right.':key.value.trim()?'This does not look like the whole key. It starts with github_pat_.':stays});
+const again=${again},key=document.getElementById('key'),good=()=>/^(github_pat_|gh[a-z]_)\\w{20,}$/.test(key.value.trim()),note=document.getElementById('key-said'),stays=note?note.textContent:'';
+if(key)key.addEventListener('input',()=>{const k=key.value.match(/(?:github_pat_|gh[a-z]_)\\w{20,}/);if(k&&k[0]!==key.value)key.value=k[0];note.textContent=good()?(again?'The key is found. Go on with the next part.':'That looks right.'):again&&key.value.trim()?'There is no key in this. Copy all of the old text, or make a new key.':key.value.trim()?'This does not look like the whole key. It starts with github_pat_.':stays});
 const put=async(text,say,done)=>{try{await navigator.clipboard.writeText(text);say(done)}catch(e){const box=document.createElement('textarea');box.value=text;box.style.cssText='position:fixed;opacity:0';document.body.append(box);box.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}box.remove();say(ok?done:'That could not be copied. Open “See the text”, select all of it and copy it.')}};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('next')||b.closest('.g'))return;
 if(b.dataset.copy){const was=b.textContent;put(b.dataset.copy,t=>{b.textContent=t;setTimeout(()=>{b.textContent=was},2500)},'Copied');return}
 const said=b.closest('li').querySelector('.said'),say=t=>{said.textContent=t};
-if(!good()){say('First make the key in part 1 and paste it there.');parts[0].open=true;key.scrollIntoView({block:'center'});key.focus({preventScroll:true});return}
+if(!good()){say(again?'First paste the old text in part 1.':'First make the key in part 1 and paste it there.');parts[0].open=true;key.scrollIntoView({block:'center'});key.focus({preventScroll:true});return}
 put(document.getElementById('text-'+b.dataset.text).textContent.replace('PASTE THE KEY HERE',key.value.trim()),say,'Copied, with your key in it.')});
 }</script></body></html>`;
 }
@@ -136,6 +155,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (wrong.length || (!helpers.length && !calendars.length)) { console.error(wrong.length ? `Not among "accounts" in person.json: ${wrong.join(', ')}` : 'No account needs this page: none in person.json is read "through" the helper.'); process.exit(1); }
   if (!repository) { console.error('This has to run in their own repository on GitHub: the text names it.'); process.exit(1); }
   fs.mkdirSync('dist', { recursive: true });
-  fs.writeFileSync('dist/accounts.html', accountsPage({ helpers, calendars, main: person.email, repo: repository }));
+  fs.writeFileSync('dist/accounts.html', accountsPage({ helpers, calendars, main: person.email, repo: repository, again: process.argv.includes('--again') }));
   console.log(`dist/accounts.html is ready, for ${[...new Set([...helpers.map(a => a.email), ...calendars])].join(', ')}.`);
 }

@@ -71,6 +71,8 @@ export function change(how, folder, changes, release) {
     changeFor(next, changes, release);
     const after = json(person), lines = differences(before, after);
     if (after.memoryKey !== before.memoryKey || JSON.stringify(after.updates) !== JSON.stringify(before.updates)) throw new Error('the key or the updates would change');
+    // No update replaces the lock, so it may be older than this kit.
+    if (!byRun && git(['status', '--porcelain', '--', '.claude'], next)) lines.push('The lock is brought up to date.');
     if (!lines.length && JSON.stringify(before.asked) === JSON.stringify(after.asked)) return ['NOTHING TO CHANGE. It is like that already.'];
     if (how === 'look') return ['WOULD CHANGE, and nothing has changed yet:', ...lines.map(l => `- ${l}`)];
 
