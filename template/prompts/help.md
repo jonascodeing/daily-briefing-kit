@@ -193,6 +193,15 @@ A photo, a PDF or a text file goes with a task under **Add a time, notes, a link
 offer photos there, or ticks do not show up on another device, see the next part. If it says there is no room left, old photos
 have to go: {{NAME}} opens those tasks and takes them off. A file whose task is done goes by itself after a month.
 
+## "May Anthropic train its AI on my briefing?"
+
+With a personal Claude plan (Pro or Max), a switch in {{NAME}}'s own Claude settings decides whether Anthropic may train its AI on their
+chats and on the briefing's runs. To switch it off, {{NAME}} opens https://claude.ai/settings/data-privacy-controls and switches off
+**Help Improve our AI models** (it may be called **Help improve Claude**). It counts from then on, for older chats too; what was already used cannot be
+taken back. Chats that safety checks flag, and those rated with a thumb, may still be used. With a business plan (Team or
+Enterprise) it does not happen unless the organization agrees to it. You cannot press that switch or see how it stands, so never say
+that it is off. The briefing works the same either way.
+
 ## The page does not keep choices, ticks or photos
 
 The page needs a private store for them and a place for files. Call `read_declaration` for `page.slug`. If

@@ -48,6 +48,9 @@ true: whoever changes what is read changes them in the same step.
 - **Kept in three places:** the lock (`setup/files/guard.mjs`) refuses the tools, `save-connector-results.mjs`
   passes over results that were not chosen, and `chosen.mjs` drops what is remembered from a source that was switched off.
 - **An update never switches anything on.** A new source starts as off for everyone, and only its owner turns it on.
+- **AI training.** Whether Anthropic may train on someone's chats is a switch in their own Claude settings, on a personal plan. No page and
+  no Claude can press it or see it. So the setup page only asks, on from the start, and gives them a step for it (`untrained` in
+  `setup/steps.mjs`). Nothing here may ever say that it is off. The sources are linked there: look at them again if Anthropic changes it.
 - **Texts** come from `setup/mac/`: `install.sh` sets up a small app on the person's Mac, `texts.py` sends the last
   two days once an hour, scrambled, to the branch `texts` of their own private repository. An update of the kit does not reach
   the Mac: a new version there needs the line from "Text messages" in `prompts/help.md` once more.

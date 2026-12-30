@@ -8,7 +8,7 @@
  *
  *   scene    { say, at, body }    say: the words, **bold** for what stands on the screen; at: the address
  *   body     { t: 'h' | 'p' | 'field' | 'btn' | 'row' | 'pick' | 'tick' | 'switch' | 'code' | 'keys', x, … }
- *            hit: the pointer goes there · type: what is typed · then: what it says afterwards · on: already chosen
+ *            hit: the pointer goes there · type: what is typed · then: what it says afterwards · on: already chosen · off: pressing it switches it off
  *
  * The screens are drawings, not copies, and say so. Without movement (a setting of the device) each
  * step is a still picture.
@@ -49,7 +49,7 @@ const makeGuide = (scenes, { buttons = null } = {}) => {
     pointer.style.opacity = 1;
     pointer.style.transform = `translate(${b.left - a.left + Math.min(b.width * .7, b.width - 8)}px,${b.top - a.top + b.height * .55}px)`;
   };
-  const press = () => { if (!target) return; const { e, s } = target; e.classList.add('g-hit'); if (s.then) { e.textContent = s.then; e.classList.add('g-done'); } if (['pick', 'tick', 'switch'].includes(s.t)) { if (s.t === 'pick') for (const o of stage.querySelectorAll('.g-pick')) o.classList.remove('on'); e.classList.add('on'); } };
+  const press = () => { if (!target) return; const { e, s } = target; e.classList.add('g-hit'); if (s.then) { e.textContent = s.then; e.classList.add('g-done'); } if (['pick', 'tick', 'switch'].includes(s.t)) { if (s.t === 'pick') for (const o of stage.querySelectorAll('.g-pick')) o.classList.remove('on'); e.classList.toggle('on', !s.off); } };
   function show(i) {
     clear(); n = Math.max(0, Math.min(scenes.length - 1, i)); finished = false; target = typed = null;
     const scene = scenes[n];

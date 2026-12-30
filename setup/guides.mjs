@@ -53,6 +53,11 @@ export function guides(a, names) {
         { at: 'login.microsoftonline.com', say: 'It says **Need admin approval**? Then it’s a work account, and your company decides. Go on here. Claude tells you what to send them.', body: [{ t: 'h', x: 'Need admin approval' }, { t: 'p', x: 'Only with some work and school accounts' }] }
       ] : [])
     ],
+    training: [
+      { at: 'claude.ai/settings', say: 'Press **Open the privacy settings** below. You land somewhere else? Press your name, then **Settings**, then **Privacy**.', body: [{ t: 'h', x: 'Settings' }, { t: 'row', x: 'Account' }, { t: 'row', x: 'Privacy', hit: 1 }, { t: 'row', x: 'Billing' }] },
+      { at: 'claude.ai/settings', say: 'Switch off **Help Improve our AI models**. It may be called **Help improve Claude**.', body: [{ t: 'h', x: 'Privacy' }, { t: 'switch', x: 'Help Improve our AI models', on: 1, off: 1, hit: 1 }] },
+      { at: 'claude.ai/settings', say: 'It’s off now. It was off already? Then leave it as it is. Come back here.', body: [{ t: 'h', x: 'Privacy' }, { t: 'switch', x: 'Help Improve our AI models' }] }
+    ],
     start: [
       ...(a.plan === 'business' ? [{ at: 'claude.ai/code', say: 'Press **Open Claude** below. The first time, you may see a form called **Create your first cloud environment**. Change nothing and press **Create & finish**.', body: [{ t: 'h', x: 'Create your first cloud environment' }, { t: 'field', x: 'Name', v: 'Default' }, { t: 'btn', x: 'Create & finish', c: 'dark', hit: 1 }] }] : []),
       { at: 'claude.ai/code', say: `${a.plan === 'business' ? 'Your' : 'Press **Open Claude** below. Your'} message is already in the box. Press the small button with the folder, just below it.`, body: [{ t: 'field', x: 'Message', v: 'Please set up a daily briefing for me…' }, { t: 'btn', x: 'Select a repository', hit: 1 }] },

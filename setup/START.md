@@ -144,6 +144,7 @@ And this holds for all of it:
 - Your own Claude reads it, in your own account, the same as when you show it something in a chat.
 - The page is private. What the briefing remembers is scrambled and kept in your private GitHub folder, together with its key. So keep that folder private.
 - The connections in Claude allow more than reading. In every morning run a lock refuses anything but reading, and anything you did not choose.
+- Whether Anthropic, who makes Claude, may train its AI on your chats is up to you. With a personal Claude plan it is a switch in Claude’s settings, under Privacy, and it counts for your briefing’s runs too. With a business plan it doesn’t happen unless your organization agrees to it.
 - The person who made this briefing sees none of it. But your copy uses the new versions they send out, so use it only if you trust them.
 
 1. **Show me both lists first,** in these words, under the headings From Google, From Microsoft, From your Mac and
@@ -187,6 +188,13 @@ Look again then. If they still do not appear, ask me to paste this text into a n
 approve it, tell me to send this to whoever looks after our Microsoft account: "Please allow the Microsoft 365 connector for Claude in
 Microsoft Entra." Carry on without it meanwhile, and say how to add it later: by asking you.
 If my mail is with neither Google nor Microsoft, tell me that it cannot be read, and ask whether I want the rest.
+
+**Training.** With a personal plan, a switch in my Claude settings decides whether Anthropic may train its AI on my chats, these and the
+morning runs included. Neither you nor any page can press it or see how it stands, so never say that it is off. With a business plan leave
+this out. If my message says that Anthropic may not train on my chats, I had a step for it on the setup page: remind me once, in
+your first message to me and in one line, that it is at https://claude.ai/settings/data-privacy-controls in case I have not pressed it yet. If I did not come
+from the setup page, tell me once, together with what I have to connect: whoever does not want that opens this address and switches off
+**Help Improve our AI models** (it may be called **Help improve Claude**). Do not wait for it. The briefing works either way.
 
 **My other Google accounts.** Leave this out if I have one. On a **personal** plan Claude itself can hold several: on the
 same page I open **Gmail**, press **Add another account** and choose the next address, and the same for Google Drive

@@ -170,6 +170,13 @@ approve it, tell me to send this to whoever looks after our Microsoft account: "
 Microsoft Entra." Carry on without it meanwhile, and say how to add it later: by asking you.
 If my mail is with neither Google nor Microsoft, tell me that it cannot be read, and ask whether I want the rest.
 
+**Training.** With a personal plan, a switch in my Claude settings decides whether Anthropic may train its AI on my chats, these and the
+morning runs included. Neither you nor any page can press it or see how it stands, so never say that it is off. With a business plan leave
+this out. If my message says that Anthropic may not train on my chats, I had a step for it on the setup page: remind me once, in
+your first message to me and in one line, that it is at https://claude.ai/settings/data-privacy-controls in case I have not pressed it yet. If I did not come
+from the setup page, tell me once, together with what I have to connect: whoever does not want that opens this address and switches off
+**Help Improve our AI models** (it may be called **Help improve Claude**). Do not wait for it. The briefing works either way.
+
 **My other Google accounts.** Leave this out if I have one. On a **personal** plan Claude itself can hold several: on the
 same page I open **Gmail**, press **Add another account** and choose the next address, and the same for Google Drive
 if I chose it. Put that in the list above, so that I go there once. Then look whether you can reach each of

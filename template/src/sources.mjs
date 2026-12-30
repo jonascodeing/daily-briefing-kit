@@ -73,6 +73,7 @@ export const SAFETY = [
   'Your own Claude reads it, in your own account, the same as when you show it something in a chat.',
   'The page is private. What the briefing remembers is scrambled and kept in your private GitHub folder, together with its key. So keep that folder private.',
   'The connections in Claude allow more than reading. In every morning run a lock refuses anything but reading, and anything you did not choose.',
+  'Whether Anthropic, who makes Claude, may train its AI on your chats is up to you. With a personal Claude plan it is a switch in Claude’s settings, under Privacy, and it counts for your briefing’s runs too. With a business plan it doesn’t happen unless your organization agrees to it.',
   'The person who made this briefing sees none of it. But your copy uses the new versions they send out, so use it only if you trust them.'
 ];
 
