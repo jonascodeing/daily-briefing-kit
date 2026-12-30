@@ -1,8 +1,8 @@
 {
-  "version": 4,
-  "commit": "2dd1f26c375fcd40b9428e0d635541291e5aedce",
+  "version": 5,
+  "commit": "59f07c5d2f6ba4ef3a90da103d0627fe6df07ff2",
   "sent": "2026-12-30",
-  "changes": "Your briefing can now open files attached to your emails, such as quotes and invoices, when they matter.",
+  "changes": "New, for a Mac with Chrome: an email you press in your briefing can open in the Gmail tab you already have open. It is optional and takes about two minutes. You find it in your briefing under Settings, then Opening emails.",
   "history": [
     {
       "version": 1,
@@ -21,6 +21,12 @@
       "commit": "4b9f267ffc0200b439c98884b7403b47c2ec7ed1",
       "sent": "2026-12-30",
       "changes": "New: a Bills page. It shows your subscriptions and bills from your email, what they cost and when they are due, with the way to each account page, and you can add a paper bill. It is off until you turn it on. You can now add another Gmail, Outlook, calendar or Drive on your briefing itself, or take one away: Settings, then Accounts. When you ask Claude to change something about your briefing, there is no button to press on GitHub any more. A briefing from before this version needs it one last time. The setup also shows where to switch off AI training on your chats."
+    },
+    {
+      "version": 4,
+      "commit": "2dd1f26c375fcd40b9428e0d635541291e5aedce",
+      "sent": "2026-12-30",
+      "changes": "Your briefing can now open files attached to your emails, such as quotes and invoices, when they matter."
     }
   ],
   "files": [
@@ -39,11 +45,14 @@
     "setup/files/guard.mjs",
     "setup/files/settings.json",
     "setup/files/update.mjs",
+    "setup/gmail-tab.test.mjs",
     "setup/guides.mjs",
     "setup/helper.test.mjs",
     "setup/invented.mjs",
     "setup/mac.test.mjs",
     "setup/mac/contacts.html",
+    "setup/mac/gmail-tab.js",
+    "setup/mac/gmail-tab.sh",
     "setup/mac/install.sh",
     "setup/mac/texts.py",
     "setup/names.test.mjs",
