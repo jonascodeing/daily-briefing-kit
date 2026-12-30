@@ -10,8 +10,25 @@
  *
  * Also runs the action kits: open and close, copy, and remembered ticks.
  */
+/**
+ * Emails share one tab: the first one clicked opens it, and the next ones are shown there. It needs
+ * the tab's name, and "noopener" would make the browser forget it. Where Gmail or the program
+ * around the page does not allow it, each opens in a new tab, as before. A new email to write
+ * keeps a tab of its own, so that nothing that is being read or written is replaced.
+ */
+export const oneGmailTabJs = `
+function inGmail(href) {
+  var u; try { u = new URL(href); if (u.hostname === 'accounts.google.com' && u.pathname === '/AccountChooser') u = new URL(u.searchParams.get('continue')); } catch (e) { return false; }
+  return u.hostname === 'mail.google.com' && !u.searchParams.has('view');
+}
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a[href]');
+  if (a && inGmail(a.href)) { a.target = 'briefing-gmail'; a.rel = ''; }
+}, true);
+`;
+
 export function linkRoutingJs(personalAccount) {
-  return `
+  return `${oneGmailTabJs}
 // ── links in the matching Chrome profile ─────────────────────────────────────
 var LINK_PREF = 'briefing.links.profiles.v1';
 var IS_MAC = /Mac/.test(navigator.platform || '') && !(navigator.maxTouchPoints > 1);
