@@ -93,32 +93,6 @@
     none.textContent = words.length || only.checked ? 'No mail matches this.' : since.value === 'new' ? 'Nothing new here since the last briefing.' : 'Nothing here this week.';
   }
 
-  function message(m) {
-    var p = el('div', 'mail-said' + (m[0] ? '' : ' me')), by = el('p', 'small'); by.appendChild(el('b', '', m[0] || 'You'));
-    if (m[1]) by.appendChild(document.createTextNode(', ' + B.dayWords(m[1]) + ' ' + B.timeWords(m[1])));
-    p.appendChild(by); p.appendChild(el('p', '', m[2])); return p;
-  }
-
-  // The email a story or a task is about, over the page, so that no other tab is needed to read it.
-  // The newest message comes first. Where the page does not hold it, the link opens the mailbox.
-  var sheet = byId('mail-sheet');
-  function read(mail, href) {
-    var out = byId('mail-sheet-words'), box = /(^|\.)google\.com$/.test(new URL(href).hostname) ? 'Gmail' : 'Outlook', list = mail[1].slice().reverse();
-    byId('mail-sheet-name').textContent = mail[0]; out.textContent = '';
-    list.forEach(function (m, i) {
-      if (i === 1) out.appendChild(el('h3', '', 'Before that'));
-      var p = message(m); if (m[3]) p.appendChild(el('p', 'small', 'There is more of this message in ' + box + '.')); out.appendChild(p);
-    });
-    byId('mail-sheet-open').textContent = 'Open in ' + box; byId('mail-sheet-open').href = href;
-    if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; byId('mail-sheet-name').focus({ preventScroll: true });
-  }
-  byId('mail-sheet-close').addEventListener('click', function () { sheet.close(); });
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('a[data-mail]'), mail = a && (given.whole || {})[a.getAttribute('data-mail')];
-    if (!mail || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault(); read(mail, a.href);
-  }, true);
-
   function line(r, list) {
     var li = el('li', 'mail-row' + (r.w ? ' wants' : '')), main = el('div'), top = el('p', 'mail-from');
     top.appendChild(el('b', '', r.n || r.e));
@@ -134,7 +108,11 @@
     var body = el('div', 'mail-open'); body.id = id; body.hidden = !is;
     var fill = function () {
       if (body.firstChild) return;
-      r.p.forEach(function (m) { body.appendChild(message(m)); });
+      r.p.forEach(function (m) {
+        var p = el('div', 'mail-said' + (m[0] ? '' : ' me')), by = el('p', 'small'); by.appendChild(el('b', '', m[0] || 'You'));
+        if (m[1]) by.appendChild(document.createTextNode(', ' + B.dayWords(m[1]) + ' ' + B.timeWords(m[1])));
+        p.appendChild(by); p.appendChild(el('p', '', m[2])); body.appendChild(p);
+      });
       var where = r.l || (r.t && !r.o ? given.thread.replace('THREAD', encodeURIComponent(r.t)) : '');
       if (where) { var a = el('a', 'link', 'Open in ' + (r.o ? 'Outlook' : 'Gmail') + (r.p.length ? ' to read all of it or answer' : '')); a.href = where; a.target = '_blank'; a.rel = 'noopener'; body.appendChild(a); }
       else if (!r.p.length) body.appendChild(el('p', 'small', 'There is nothing more here.'));

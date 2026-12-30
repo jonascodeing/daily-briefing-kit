@@ -66,13 +66,6 @@ export const mailPage = () => `
   </div>
 </div>`;
 
-/** One email a story or a task is about, over the page: filled by page/mail.js when its link is pressed. */
-export const mailSheet = () => `
-<dialog id="mail-sheet" class="sheet" aria-labelledby="mail-sheet-name"><h2 id="mail-sheet-name" tabindex="-1"></h2>
-  <div id="mail-sheet-words"></div>
-  <div class="sheet-do"><a class="kit-btn" id="mail-sheet-open" target="_blank" rel="noopener"></a><button type="button" class="plain" id="mail-sheet-close">Close</button></div>
-</dialog>`;
-
 const OFTEN = [['month', 'Every month'], ['quarter', 'Every 3 months'], ['half', 'Every 6 months'], ['year', 'Every year'], ['week', 'Every week'], ['once', 'Just once']];
 const options = list => list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
 const pickFile = (id, words, more) => `<label class="check pick-file" id="${id}"><span>${words}</span><input type="file" class="vh" ${more}></label>`;
@@ -338,7 +331,7 @@ function calendarFacts({ sections }, week, me) {
 const whatFor = () => Object.fromEntries([['google', 'Google'], ['microsoft', 'Microsoft']].map(([kind, from]) => [kind, Object.fromEntries(SOURCES.filter(s => s.from === from).map(s => [s.what, { name: s.name, reads: s.reads }]))]));
 
 /** What the page's own code needs, as data. "<" is written so that no mail can end the script. */
-export function pageData(briefing, personal, week = [], older = [], whole = {}) {
+export function pageData(briefing, personal, week = [], older = []) {
   const { mail = { buckets: [], rows: [] } } = briefing.sections;
   // The newest conversations can be opened here; a page has room for only so many words.
   let room = 1500000;
@@ -349,10 +342,7 @@ export function pageData(briefing, personal, week = [], older = [], whole = {}) 
     if (!a || (mailboxes.length < 2 && a.kind === 'google')) return [];
     return [mailboxes.length > 1 ? a.label : '', a.email === personal && a.kind === 'google' ? '' : r.l || gmailThreadUrl(a.email, r.t), a.kind === 'microsoft' ? 1 : 0];
   };
-  let more = 1500000;
   const data = {
-    // Emails a story or a task is about, to read here: the subject and the messages. One without room opens in the mailbox.
-    whole: Object.fromEntries(Object.entries(whole).filter(([, m]) => (more -= JSON.stringify(m.p).length) > 0).map(([k, m]) => [k, [m.s, m.p]])),
     rows: mail.rows.map(r => [r.k, r.t, r.n, r.e, r.s, r.at, r.w ? 1 : 0, r.b, r.g || r.f || '', words(r.p), ...whose(r)]),
     older, // mail that a story or a task is about and that is not in the list: name, thread, sender, bucket
     calendar: calendarFacts(briefing, week, personal), since: briefing.since || 0, choices: briefing.choices || { buckets: { list: mail.buckets } },

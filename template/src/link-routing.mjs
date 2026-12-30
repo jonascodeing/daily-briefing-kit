@@ -7,8 +7,8 @@
  * stays off on every other device, where links behave as they always did. The kit
  * does not hold that helper, so the page only offers to switch it off.
  *
- * No link here can go to a Gmail tab that is open already: Gmail or Claude does not allow it, and
- * each opens a tab of its own. So the email a story is about opens on the page (page/mail.js).
+ * A link to an email always goes straight to its thread in the mailbox, to answer there. A page
+ * inside Claude cannot send it to a Gmail tab that is open already: it opens a tab of its own.
  *
  * Also runs the action kits: open and close, copy, and remembered ticks.
  */

@@ -57,8 +57,7 @@ const chose = (m, id) => (m.who.sources || ['mail', 'calendar']).includes(id);
 function about(shop, mail) {
   const links = JSON.parse(shop.read('thread-links.json')), nameOf = t => t && links.find(l => l.threadIds.includes(t.id))?.names[0];
   const talks = mail.filter(t => ['people', 'work'].includes(t.kind)), keys = [talks.find(t => t.messages.length === 1), talks.find(t => t.messages.length === 2)].map(nameOf);
-  const refs = Object.values(JSON.parse(shop.read('refs.json')).refs), wrote = key => refs.findLast(r => r.kind === 'email' && r.thread === key && !r.fromMe)?.ref;
-  return STORIES.map((s, i) => ({ ...s, conversationKeys: keys[i] ? [keys[i]] : [], ...(wrote(keys[i]) && { sources: { development: [wrote(keys[i])] } }) }));
+  return STORIES.map((s, i) => ({ ...s, conversationKeys: keys[i] ? [keys[i]] : [] }));
 }
 
 /** One morning from the first script to the page, then the next run on top of it. */
@@ -202,16 +201,6 @@ async function look(browser, m, html, n) {
         await page.locator('#filters button').first().click();
         const after = await seen();
         if (after.parts !== before.parts || after.says) throw new Error(`not everything comes back: ${after.parts} of ${before.parts}`);
-      });
-      if (chose(m, 'mail')) await press('reading the email a story is about', async () => {
-        const body = page.locator('.story').filter({ has: page.locator('a[data-mail]') }).first(), link = body.locator('a[data-mail]').first(); if (!await link.count()) { if (/ordinary|busy/.test(name)) throw new Error('no story has an email to read'); return; }
-        const was = page.url(), tabs = ctx.pages().length;
-        await body.locator('.line').click(); await link.click();
-        if (!await page.locator('#mail-sheet').isVisible() || (await page.locator('#mail-sheet-words').innerText()).length < 20) throw new Error('it does not open on the page');
-        if (ctx.pages().length !== tabs || page.url() !== was) throw new Error('it leaves the page');
-        if (await page.getAttribute('#mail-sheet-open', 'href') !== await link.getAttribute('href')) throw new Error('its button opens something else');
-        await check('the email of a story'); await page.click('#mail-sheet-close'); if (await page.locator('#mail-sheet').isVisible()) throw new Error('it does not close');
-        await body.locator('.line').click();
       });
       await press('a story follows its mail to another bucket', async () => {
         const story = page.locator('.story[data-in^="s"]').first(); if (!await story.count()) return;

@@ -31,7 +31,7 @@ import { markNumbers, whoIs } from './names.mjs';
 import { linkRoutingJs } from './link-routing.mjs';
 import { appOf } from './links.mjs';
 import { buildActions, buildWeek, calendarForm, clip, dueWords, freshness, gaps, isYours, orderStories, storyOf } from './page-facts.mjs';
-import { anyTrouble, billsPage, bucketFilter, calendarPage, footerButtons, madeBy, mailPage, mailSheet, mailSide, pageData, startPage, talkPage, troubleNote, watchErrors, without } from './page-extras.mjs';
+import { anyTrouble, billsPage, bucketFilter, calendarPage, footerButtons, madeBy, mailPage, mailSide, pageData, startPage, talkPage, troubleNote, watchErrors, without } from './page-extras.mjs';
 import { chose, mailboxes, reads, version } from './person.mjs';
 import { storySynopsis } from './synopsis.mjs';
 import { clock, clockAt, dayWord, daysBetween, localDate, localTime, longDay, monthDay, spokenWhen } from './when.mjs';
@@ -47,7 +47,7 @@ const ICON = {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = kind => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[kind]}"/></svg>`;
 const ext = (href, label, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${label}</a>`;
-const label = (s, open = ext) => s && s.label ? `<span class="src">${icon(s.kind)}<span>${s.href ? open(s.href, esc(s.label)) : esc(s.label)}</span></span>` : '';
+const label = s => s && s.label ? `<span class="src">${icon(s.kind)}<span>${s.href ? ext(s.href, esc(s.label)) : esc(s.label)}</span></span>` : '';
 // What it is worked on in: a file, some other software, a page or a call (links.mjs).
 const go = l => ext(l.href, `${icon(l.kind)}<span>${esc(l.label)}</span>`, 'open-link');
 const gos = list => (list || []).map(go).join('');
@@ -84,15 +84,8 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
   const from = keys => ` data-in="${finder.about(everyName(keys)).join(' ')}"`;
   const threadsIn = item => [...(item.conversationKeys || []), ...storyOf(item).threads.flatMap(t => [t.key, ...t.aliases])];
 
-  // An email something is about opens on the page (page/mail.js). "Open in …" always goes to the mailbox.
-  const whole = sections.mail?.whole || {}, onPage = new Map(Object.entries(whole).map(([k, m]) => [gmailThreadUrl(m.a, m.l || m.t), k])), toRead = new Set();
-  const mailLink = (href, words, cls) => {
-    const k = onPage.get(href); if (!k) return ext(href, words, cls);
-    toRead.add(k); return ext(href, words, cls).replace('<a', `<a data-mail="${k}"`);
-  };
-
   // Beside a text from a number without a name, the question whose it is (page/names.js).
-  const texters = sections.texters || [], src = s => label(s, mailLink) + (s?.kind === 'text' ? whoIs(s.label, texters) : '');
+  const texters = sections.texters || [], src = s => label(s) + (s?.kind === 'text' ? whoIs(s.label, texters) : '');
 
   let folds = 0;
   /** A button and the part it opens. */
@@ -107,7 +100,7 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     const id = `reply-${++folds}`, text = r.kind === 'text';
     return `<div class="suggested"><button type="button" class="link-btn" aria-expanded="false" data-opens="${id}" data-more="Suggest a reply" data-less="Hide the suggested reply">Suggest a reply</button><div class="reply" id="${id}" hidden>
       <label for="${id}-text">To ${esc(r.who)}. Change anything you like:</label><textarea id="${id}-text" rows="${Math.min(12, r.text.split('\n').length + Math.ceil(r.text.length / 70))}">${esc(r.text)}</textarea>
-      <div class="set"><button type="button" class="kit-btn" data-copy-from="${id}-text">Copy it</button>${r.href ? ext(r.href, text ? 'Open the text' : `Open in ${/outlook|office|live\.com|cloud\.microsoft/.test(new URL(r.href).hostname) ? 'Outlook' : 'Gmail'}`, 'link') : ''}</div>
+      <div class="set"><button type="button" class="kit-btn" data-copy-from="${id}-text">Copy it</button>${r.href ? ext(r.href, text ? 'Open the text' : 'Open the email', 'link') : ''}</div>
       <p class="small">${/\[[^\]]+\]/.test(r.text) ? 'Fill in what stands in [brackets]. ' : ''}Nothing is sent from here. Copy it, open the ${text ? 'text' : 'email'}, press Reply and paste.</p></div></div>`;
   };
 
@@ -381,7 +374,7 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     return `<div class="proposal" data-prop="${key}"${from([p.conversationKey])}><b>${esc(p.title)}</b>
       ${quote.map(q => `<div class="said${q.match ? ' match' : ''}"><p class="small">${esc([q.from, q.at && spokenWhen(Date.parse(q.at), Date.parse(meta.generatedAt))].filter(Boolean).join(', '))}</p><p>“${esc(q.text)}”</p></div>`).join('')}
       <div class="set"><label for="${id}" class="small">${at ? 'Time read from the message. Check it.' : p.day ? `${esc(monthDay(p.day))}, no time given` : 'No time given'}</label>
-        <input type="datetime-local" id="${id}" value="${value}">${ext(href, 'Add to calendar', 'link')}<button type="button" class="link-btn prop-drop" data-prop="${key}">Not a plan</button>${thread ? mailLink(thread, 'Open the email', 'link') : ''}</div></div>`;
+        <input type="datetime-local" id="${id}" value="${value}">${ext(href, 'Add to calendar', 'link')}<button type="button" class="link-btn prop-drop" data-prop="${key}">Not a plan</button>${thread ? ext(thread, 'Open the email', 'link') : ''}</div></div>`;
   };
   const known = [
     ...(brief.otherDevelopments || []).map((d, i) => {
@@ -394,7 +387,7 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     actions.carriedOn.length ? `<div data-holds="p">${fold(`${plural(actions.carriedOn.length, 'thread')} carried on after you replied`, actions.carriedOn.map(i => {
       const href = gmailThreadUrl(i.viewThreadAccount || i.account, i.viewThreadId);
       const label = esc(clip(i.subject, 90));
-      return `<p${from([i.conversationKey, ...(i.aliases || [])])}><b>${esc(i.senderName || i.sender)}:</b> ${href ? mailLink(href, label) : label}</p>`;
+      return `<p${from([i.conversationKey, ...(i.aliases || [])])}><b>${esc(i.senderName || i.sender)}:</b> ${href ? ext(href, label) : label}</p>`;
     }).join(''))}</div>` : '',
     routineCount || routine?.note ? `<p class="small" data-in="">${routineCount ? `${plural(routineCount, 'other message')} did not need you.` : ''} ${esc(routine?.note || '')}</p>` : ''
   ].filter(Boolean);
@@ -466,11 +459,11 @@ ${sections.bills ? '  <a href="#bills" data-place="bills">Bills <span class="n" 
     ${mailSide()}
   </div>
 </div>
-${taskView}${projectView}${billsPage(sections.bills)}${mailPage()}${mailSheet()}${calendarPage()}${searchView}
+${taskView}${projectView}${billsPage(sections.bills)}${mailPage()}${calendarPage()}${searchView}
   <footer class="wrap">${madeBy()}<p>${esc(freshness(page))} By itself this page only reads.${reads('calendar') ? ' Your calendar changes only when you save something in it.' : ''} Version ${version}.</p><p id="link-pref" hidden></p>${sections.projects ? `<p id="project-on" data-off="${sections.projects.off ? 1 : ''}" data-off-at="${sections.projects.offAt || 0}" hidden>Claude does not suggest projects. <button type="button" class="link-btn">Let it suggest them again</button></p>` : ''}${footerButtons()}</footer>
 </main>
 ${startPage()}${talkPage()}
-${pageData(page, personal, week, finder.older(), Object.fromEntries([...toRead].map(k => [k, whole[k]])))}
+${pageData(page, personal, week, finder.older())}
 <script>${appOf}
 ${asset('page/sync.js')}
 ${asset('page/files.js')}

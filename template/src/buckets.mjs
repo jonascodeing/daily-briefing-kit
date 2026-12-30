@@ -23,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addressesIn } from './continuity.mjs';
 import { displayName } from './refs.mjs';
-import { firstWords, lastMessages, lineProblem, opening, toTell, wholeMessages } from './synopsis.mjs';
+import { firstWords, lastMessages, lineProblem, opening, toTell } from './synopsis.mjs';
 import { isBulk } from './thread-digest.mjs';
 
 export const CHOICES_FILE = '/tmp/connector-choices/choices.json';
@@ -36,8 +36,7 @@ export const STARTERS = [
   { id: 'orders', name: 'Orders and bookings', about: 'Things I bought, deliveries, tickets, appointments and travel.' },
   { id: 'news', name: 'News and offers', about: 'Newsletters, advertising and social networks.' }
 ];
-const DAY = 86400000, KEEP_DAYS = 7, MOST_ROWS = 1500, MOST_TO_SORT = 400, MOST_TO_TELL = 150, MOST_WORDS = 4000000;
-const subjectOf = m => oneLine(String(m?.subject || '').replace(/^\s*(?:(?:re|fwd?|aw|sv)\s*:\s*)+/i, ''), 140) || '(no subject)';
+const DAY = 86400000, KEEP_DAYS = 7, MOST_ROWS = 1500, MOST_TO_SORT = 400, MOST_TO_TELL = 150;
 /** In the agent's answer this holds the lines, so no bucket can have it as its id. */
 const LINES = 'lines';
 const oneLine = (s, n) => { const t = String(s || '').replace(/[\s|]+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; };
@@ -99,8 +98,7 @@ const GUESS = { newsletter: 'news', financial: 'money', business: 'work', person
  * @param memory        state.sorting of the last run
  * @returns { buckets, rows, open, tell, older, named, memory } rows for the page; `open` are those to sort,
  *          `tell` those that need a line. In a row, `g` is that line, `f` the first words, `p` the messages.
- *          `older` is what is read and not listed, `named` finds either by any name of its conversation,
- *          `whole` holds the messages in full, for what a story or a task turns out to be about
+ *          `older` is what is read and not listed, `named` finds either by any name of its conversation
  */
 export function sortMail({ conversations, read = conversations, choices, memory = {}, sectionOf = () => '', needsAnswer = () => false, threadOf, viewOf = () => ({}), now = Date.now() }) {
   const { buckets, moves } = choices, ids = new Set(buckets.map(b => b.id));
@@ -121,7 +119,7 @@ export function sortMail({ conversations, read = conversations, choices, memory 
     const e = (addressesIn(m.from).at(-1) || '').toLowerCase();
     const old = before.get(k);
     texts.set(k, { words: opening(m.snippet || m.body, 90), labels: m.labelIds || [], section: sectionOf(c), bulk: isBulk(c) });
-    before.set(k, { k, t, ...viewOf(c), n: oneLine(displayName(m.from) || e, 60), e, s: subjectOf(m), at: m.internalDate || c.latestMessage?.internalDate || old?.at || now, w: needsAnswer(c) ? 1 : 0, b: old?.b, by: old?.by });
+    before.set(k, { k, t, ...viewOf(c), n: oneLine(displayName(m.from) || e, 60), e, s: oneLine(String(m.subject || '').replace(/^\s*(?:(?:re|fwd?|aw|sv)\s*:\s*)+/i, ''), 140) || '(no subject)', at: m.internalDate || c.latestMessage?.internalDate || old?.at || now, w: needsAnswer(c) ? 1 : 0, b: old?.b, by: old?.by });
     const row = before.get(k), last = Math.max(row.at, c.latestMessage?.internalDate || 0), offer = (m.labelIds || []).some(l => /PROMOTIONS|SOCIAL/.test(l)) && !row.w;
     row.f = firstWords(c); row.p = lastMessages(c, name, offer ? { most: 1, n: 240 } : {});
     if (old?.g && old.ga >= last) Object.assign(row, { g: old.g, ga: old.ga });
@@ -155,14 +153,7 @@ export function sortMail({ conversations, read = conversations, choices, memory 
   }
   const shown = new Set(rows.map(r => r.k));
   // What a story, a task or a plan can be about without being in the list: older mail, and what only {{NAME}} wrote.
-  const named = {}, older = [], whole = {};
-  let room = MOST_WORDS;
-  for (const c of [...read].sort((a, b) => (b.latestMessage?.internalDate || 0) - (a.latestMessage?.internalDate || 0))) {
-    const t = threadOf(c) || '', m = c.messages.findLast(x => !x.isAside), said = isBulk(c) ? wholeMessages(c, name, { most: 1 }) : wholeMessages(c, name);
-    room -= said.reduce((sum, x) => sum + x[2].length, 0);
-    if (room < 0) break;
-    if (said.length) whole[refOf(t || c.conversationKey)] = { t, ...viewOf(c), s: subjectOf(m), p: said };
-  }
+  const named = {}, older = [];
   for (const c of read) {
     const t = threadOf(c) || '', k = refOf(t || c.conversationKey), m = c.messages.findLast(x => !x.fromMe && !x.isAside), last = m || c.messages.at(-1);
     for (const name of [c.conversationKey, ...(c.aliases || [])]) named[name] ??= k;
@@ -171,7 +162,7 @@ export function sortMail({ conversations, read = conversations, choices, memory 
     older.push({ k, t, e, b: sure ? sure[0] : has(past[k]) ? past[k] : '', or: ids.has(senders[e]?.b) ? senders[e].b : ids.has(GUESS[sectionOf(c)]) ? GUESS[sectionOf(c)] : REST.id });
   }
   const once = [...new Map(tell.map(x => [x.k, x])).values()];
-  return { buckets, rows, open, tell: once.filter(x => shown.has(x.k)).sort((a, b) => b.first - a.first || b.last - a.last).slice(0, MOST_TO_TELL), older, named, whole, memory: { mark, senders, past: Object.fromEntries(Object.entries(past).slice(-1500)), docs: choices.docs } };
+  return { buckets, rows, open, tell: once.filter(x => shown.has(x.k)).sort((a, b) => b.first - a.first || b.last - a.last).slice(0, MOST_TO_TELL), older, named, memory: { mark, senders, past: Object.fromEntries(Object.entries(past).slice(-1500)), docs: choices.docs } };
 }
 
 /** What the agent sorts and describes: the buckets, what was moved by hand lately, one line for each message, and the conversations that need their line. */
