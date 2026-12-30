@@ -68,7 +68,10 @@ A link to an email goes straight to its thread in the mailbox, to answer there, 
 help that: Gmail cuts the tie to any page that opens it (its header `Cross-Origin-Opener-Policy`, since January 2026).
 On a Mac with Chrome a small app can: `setup/mac/gmail-tab.js`, installed by `setup/mac/gmail-tab.sh` with nothing to download from
 Apple. It asks Chrome through Apple's scripting which tabs there are, in every profile, shows the email in the Gmail tab of
-the same account and closes the new one. Where an account is not signed in, one sign-in page takes every further email. macOS asks once whether it may control Chrome. Nobody gets it by itself: no step of the
+the same account and closes the new one. Where an account is not signed in, one sign-in page takes every further email.
+Where Gmail is installed as an app, Chrome (since 139) moves the email into a window of that app, which nothing outside can
+bring to the front: then the new window stays and the one from the email before is closed. It works best with that turned
+off, in the settings Chrome has for that app: "Opening supported links", "Open in Chrome browser". macOS asks once whether it may control Chrome. Nobody gets it by itself: no step of the
 setup and no update installs it. `setup/gmail-tab.test.mjs` tries it with an invented Chrome, so try a change on a real Mac too.
 
 ## Several accounts, and Microsoft
