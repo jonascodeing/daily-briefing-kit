@@ -13,7 +13,8 @@ Send them the setup page. It asks two questions, shows their own steps in moving
 the rest and tests it. The task is `setup/HANDOVER.md`. `npm run page` builds `setup/START.md`, which that message points to,
 and the page as `dist/setup-page.html`; that one is published as a Claude artifact.
 
-There are two ways, and the page offers the first one on a computer:
+There are two ways. The page takes the second one and offers the first below the steps, because nobody has gone through it for real yet. Once a few people have,
+make it the first on a computer: `A.way` in `setup/page.html`.
 
 - **With the Claude app** (`way: 'app'`). The page opens the app with `setup/MESSAGE-BESIDE.md`, through a `claude://code/new?q=` link, and copies the
   message too, because a page like this may not open an app in every browser. That Claude runs on the person's own computer and follows `setup/BESIDE.md` (built as

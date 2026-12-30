@@ -89,7 +89,14 @@ async function questions({ browser, url, find, seed }) {
       if (training === false) await quiet.click();
       if (training === true && !await quiet.isChecked()) find(where, 'chats are not kept out of AI training from the start');
       await page.locator('.next').click(); await page.waitForTimeout(400);
-      // On a computer the app comes first. Its message must hold the same choices, and be copied in case the app does not open.
+      if (await page.locator('.mine summary', { hasText: 'out of AI training' }).count() !== (training ? 1 : 0)) find(where, 'the step about AI training does not fit the switch');
+      await page.locator('.mine summary', { hasText: 'Open Claude and press send' }).click();
+      const told = decodeURIComponent((await page.locator('#open').getAttribute('href')).split('prompt=')[1]);
+      for (const words of [`My computer: ${computer}`, 'Google accounts: 1', '(mail)', '(calendar)', '(drive)', 'My time zone: ']) if (!told.includes(words)) find(where, `the message for Claude does not say "${words}"`);
+      if (told.includes('- Training: ') !== !!training) find(where, 'the message for Claude says something else about AI training');
+      if (/\{\{|undefined/.test(told)) find(where, 'the message for Claude has a blank in it');
+      await page.locator('#way').click(); await page.waitForTimeout(400);
+      // The other way, with the app. Its message must hold the same choices, and be copied in case the app does not open.
       if (await page.locator('.mine > li').count() !== (plan === 'Business' ? 3 : 2)) find(where, 'with the app there are more steps than needed');
       await page.locator('.mine summary', { hasText: 'Open the app and press send' }).click();
       const app = await page.locator('#open').getAttribute('href'), beside = decodeURIComponent(app.split('?q=')[1]);
@@ -98,13 +105,6 @@ async function questions({ browser, url, find, seed }) {
       await page.evaluate(() => { const a = document.getElementById('open'); a.removeAttribute('href'); navigator.clipboard.writeText = async t => { window.copied = t; }; a.click(); });
       if (await page.evaluate(() => window.copied) !== beside) find(where, 'the message for the app is not copied');
       if (!await page.getByText('Nothing opened?').isVisible()) find(where, 'it does not say what to do if the app does not open');
-      await page.locator('#way').click(); await page.waitForTimeout(400);
-      if (await page.locator('.mine summary', { hasText: 'out of AI training' }).count() !== (training ? 1 : 0)) find(where, 'the step about AI training does not fit the switch');
-      await page.locator('.mine summary', { hasText: 'Open Claude and press send' }).click();
-      const told = decodeURIComponent((await page.locator('#open').getAttribute('href')).split('prompt=')[1]);
-      for (const words of [`My computer: ${computer}`, 'Google accounts: 1', '(mail)', '(calendar)', '(drive)', 'My time zone: ']) if (!told.includes(words)) find(where, `the message for Claude does not say "${words}"`);
-      if (told.includes('- Training: ') !== !!training) find(where, 'the message for Claude says something else about AI training');
-      if (/\{\{|undefined/.test(told)) find(where, 'the message for Claude has a blank in it');
     } catch (e) { find(where, e.message); }
     await ctx.close();
   }
