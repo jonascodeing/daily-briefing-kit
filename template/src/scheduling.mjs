@@ -34,7 +34,7 @@ function instant(day, hour, minute) {
   return new Date(at).toISOString();
 }
 
-function statedDay(text, sentAt) {
+export function statedDay(text, sentAt) {
   const sent = localDay(sentAt), t = text.toLowerCase();
   if (/\b(today|tonight|this (?:morning|afternoon|evening))\b/.test(t)) return sent;
   if (/\btomorrow\b/.test(t)) return addDays(sent, 1);

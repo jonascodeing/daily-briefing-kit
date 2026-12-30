@@ -2,14 +2,14 @@
 // search, open and move. Closed, each shows one line about where it stands. Moving one here changes nothing in Gmail; the next briefing learns from it.
 (function () {
   'use strict';
-  var B = window.briefing, C = B.choices, given = C.given, REST = 'rest', MORE = 60;
+  var B = window.briefing, C = B.choices, given = C.given, REST = 'rest', MORE = 60, RANK = { high: 0, normal: 1, low: 2 };
   var byId = function (id) { return document.getElementById(id); };
   var el = function (tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
-  var rows = given.rows.map(function (r) { return { k: r[0], t: r[1], n: r[2], e: r[3], s: r[4], at: r[5], w: r[6], b: r[7], g: r[8] || '', p: r[9] || [], a: r[10] || '', l: r[11] || '', o: r[12] }; });
+  var rows = given.rows.map(function (r) { return { k: r[0], t: r[1], n: r[2], e: r[3], s: r[4], at: r[5], w: r[6], b: r[7], g: r[8] || '', p: r[9] || [], a: r[10] || '', l: r[11] || '', o: r[12], via: r[13] || '', v: r[14] || 'normal', y: r[15] || '' }; });
   // Mail that a story or a task is about and that is not in the list.
   var older = (given.older || []).map(function (r) { return { k: r[0], t: r[1], e: r[2], b: r[3] }; });
-  var bucket = '', main = '', shown = MORE, offer = null, opened = {};
-  var find = byId('mail-find'), since = byId('mail-since'), only = byId('mail-only');
+  var shown = MORE, offer = null, opened = {}, total = 0;
+  var find = byId('mail-find'), since = byId('mail-since');
 
   function buckets() { return (C.get('buckets').list || []).concat([{ id: REST, name: 'Everything else', from: [] }]); }
   /** Who a bucket always takes: one address, or everyone at "@seed.example". */
@@ -32,30 +32,33 @@
     return best ? best.id : has(row.b) ? row.b : REST;
   }
   var isNew = function (r) { return r.at > given.since; };
+  /** What the filter shows on the Briefing or here (filter.js). Texts and dates are no mail. */
+  function chosenOn(place) { return B.filter ? B.filter.of(place) : { from: '', bucket: '', level: '' }; }
+  function fits(r, f) { return (!f.from || f.from === 'mail' || f.from === r.via) && (!f.bucket || f.bucket === r.in) && (!f.level || f.level === r.v); }
 
   function draw() {
-    var list = buckets(), moves = moved(), fresh = {}, n = {};
+    var list = buckets(), moves = moved(), fresh = {}, front = chosenOn('briefing'), f = chosenOn('mail');
     rows.forEach(function (r) { r.in = placeOf(r, list, moves); });
-    if (bucket && !list.some(function (b) { return b.id === bucket; })) bucket = '';
     var words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
     var here = rows.filter(function (r) {
       var says = r.says = r.says || [r.n, r.e, r.s, r.g, r.a].concat(r.p.map(function (m) { return (m[0] || '') + ' ' + m[2]; })).join(' ').toLowerCase();
-      return (since.value === 'week' || isNew(r)) && (!only.checked || r.w) && words.every(function (w) { return says.indexOf(w) >= 0; });
+      return (since.value === 'week' || (since.value === 'wants' ? r.w : isNew(r))) && words.every(function (w) { return says.indexOf(w) >= 0; });
     });
-    here.forEach(function (r) { n[r.in] = (n[r.in] || 0) + 1; });
-    rows.filter(isNew).forEach(function (r) { fresh[r.in] = (fresh[r.in] || 0) + 1; });
+    var news = rows.filter(function (r) { return isNew(r) && fits(r, front); });
+    news.forEach(function (r) { fresh[r.in] = (fresh[r.in] || 0) + 1; });
 
     // The short list on the briefing itself: the buckets, or what is new in the one chosen there.
-    var total = main ? fresh[main] || 0 : rows.filter(isNew).length;
+    var main = front.bucket; total = news.length;
+    byId('mail-box').classList.toggle('off', /^(text|event)$/.test(front.from));
     Array.prototype.forEach.call(document.querySelectorAll('.mail-count'), function (x) { x.textContent = total; });
     byId('mail-new').textContent = rows.filter(isNew).length || '';
     var side = byId('mail-side'); side.textContent = '';
-    byId('mail-hint').textContent = main ? (total ? 'What wants an answer comes first. Press one to read it.' : 'Nothing new here since the last briefing.') : total ? 'Sorted into your buckets. Press one to see its mail.' : 'Nothing new since the last briefing.';
-    if (main) rows.filter(function (r) { return isNew(r) && r.in === main; }).sort(function (a, b) { return b.w - a.w || b.at - a.at; }).slice(0, 5).forEach(function (r) {
+    byId('mail-hint').textContent = main ? (total ? 'What matters most comes first. Press one to read it.' : 'Nothing new here since the last briefing.') : total ? 'Sorted into your buckets. Press one to see its mail.' : 'Nothing new since the last briefing.';
+    if (main) news.sort(function (a, b) { return RANK[a.v] - RANK[b.v] || b.w - a.w || b.at - a.at; }).slice(0, 5).forEach(function (r) {
       var go = el('button', 'mail-line'); go.type = 'button';
       go.appendChild(el('b', '', r.n || r.e)); go.appendChild(el('span', '', ' ' + (r.g || r.s)));
       go.addEventListener('click', function () {
-        bucket = main; since.value = 'new'; only.checked = false; find.value = ''; opened = {}; opened[r.k] = 1; B.open('mail');
+        since.value = 'new'; find.value = ''; opened = {}; opened[r.k] = 1; B.open('mail');
         var at = byId('mail-' + r.k); if (at) at.parentNode.scrollIntoView({ block: 'center' });
       });
       side.appendChild(el('li')).appendChild(go);
@@ -64,24 +67,17 @@
       if (!fresh[b.id]) return;
       var li = el('li'), go = el('button', 'bucket-line'); go.type = 'button';
       go.appendChild(el('span', '', b.name)); go.appendChild(el('b', '', fresh[b.id]));
-      go.addEventListener('click', function () { bucket = b.id; since.value = 'new'; only.checked = false; find.value = ''; B.open('mail'); });
+      go.addEventListener('click', function () { since.value = 'new'; find.value = ''; B.filter.visit(b.id); B.open('mail'); });
       li.appendChild(go); side.appendChild(li);
     });
 
     if (!byId('mail-page').open) return;
-    var chips = byId('mail-chips'), focused = document.activeElement && document.activeElement.getAttribute('data-bucket'); chips.textContent = '';
-    [{ id: '', name: 'All' }].concat(list).forEach(function (b) {
-      var x = el('button', '', b.name); x.type = 'button'; x.setAttribute('data-bucket', b.id || 'all'); x.setAttribute('aria-pressed', String(bucket === b.id));
-      x.appendChild(el('span', 'n', b.id ? n[b.id] || 0 : here.length));
-      x.addEventListener('click', function () { bucket = b.id; shown = MORE; draw(); });
-      chips.appendChild(x);
-      if (focused === (b.id || 'all')) x.focus();
-    });
-    var about = list.filter(function (b) { return b.id === bucket; })[0];
+    var about = list.filter(function (b) { return b.id === f.bucket; })[0];
     byId('mail-about').textContent = (about && about.about) || '';
 
     var out = byId('mail-list'), day = ''; out.textContent = '';
-    var mine = here.filter(function (r) { return !bucket || r.in === bucket; });
+    var mine = here.filter(function (r) { return fits(r, f); });
+    if (B.filter) B.filter.mail(here, mine.length);
     mine.slice(0, shown).forEach(function (r) {
       var d = B.dayWords(r.at);
       if (d !== day) { day = d; out.appendChild(el('li', 'head')).appendChild(el('h3', '', d)); }
@@ -90,7 +86,7 @@
     byId('mail-more').hidden = mine.length <= shown;
     var none = byId('mail-none');
     none.hidden = mine.length > 0;
-    none.textContent = words.length || only.checked ? 'No mail matches this.' : since.value === 'new' ? 'Nothing new here since the last briefing.' : 'Nothing here this week.';
+    none.textContent = words.length || f.from || f.bucket || f.level ? 'No mail matches this. Clear the search or the filter to see the rest.' : since.value === 'wants' ? 'No mail is waiting for an answer.' : since.value === 'new' ? 'Nothing new here since the last briefing.' : 'Nothing here this week.';
   }
 
   function line(r, list) {
@@ -99,6 +95,7 @@
     top.appendChild(el('span', 'small', B.timeWords(r.at)));
     if (r.a) top.appendChild(el('span', 'small mail-in', r.a));
     if (r.w) top.appendChild(el('span', 'turn waits', 'Wants an answer'));
+    if (r.v === 'high') { var says = top.appendChild(el('span', 'level', 'High priority')); if (r.y) says.appendChild(el('i', '', ': ' + r.y)); }
     main.appendChild(top);
     // Closed: the subject and what it comes down to. Open: the last messages themselves.
     var is = !!opened[r.k], id = 'mail-' + r.k, go = el('button', 'mail-line'); go.type = 'button';
@@ -148,7 +145,7 @@
     });
   }
   function move(r, to) {
-    var was = r.in, name = buckets().filter(function (b) { return b.id === to; })[0].name;
+    var was = r.in, bucket = chosenOn('mail').bucket, name = buckets().filter(function (b) { return b.id === to; })[0].name;
     offer = { k: r.k, said: 'Moved to ' + name + '.', buttons: [] };
     if (to !== REST && r.e) offer.buttons.push(['Always put ' + r.e + ' here', function () { always(r, to, name); }]);
     offer.buttons.push(['Undo', function () { offer = null; setMove(r, was === r.b ? '' : was).catch(lost); }]);
@@ -164,10 +161,10 @@
         if (b.id === to) b.from.push(r.e);
       });
       return { list: d.list, at: new Date().toISOString() };
-    }).then(function () { if (bucket && bucket !== to) B.say(offer.said); }).catch(lost);
+    }).then(function () { var bucket = chosenOn('mail').bucket; if (bucket && bucket !== to) B.say(offer.said); }).catch(lost);
   }
 
-  /** For the briefing: the buckets, which of them some mail is in now, and one chosen for all of it. */
+  /** For the filter: the buckets, which of them some mail is in now, and how much of what is new the Briefing shows. */
   B.mail = {
     buckets: buckets,
     places: function () {
@@ -175,12 +172,13 @@
       older.concat(rows).forEach(function (r) { of[r.k] = placeOf(r, list, moves); });
       return of;
     },
-    choose: function (id) { main = bucket = id; shown = MORE; draw(); }
+    draw: function (anew) { if (anew) shown = MORE; draw(); },
+    fresh: function () { return byId('mail-box').classList.contains('off') ? 0 : total; }
   };
 
   // Who looks for a word means the whole week, and the choice beside it says so.
-  find.addEventListener('input', function () { if (find.value.trim()) since.value = 'week'; });
-  [find, since, only].forEach(function (x) { x.addEventListener('input', function () { shown = MORE; offer = null; draw(); }); });
+  find.addEventListener('input', function () { if (find.value.trim() && since.value === 'new') since.value = 'week'; });
+  [find, since].forEach(function (x) { x.addEventListener('input', function () { shown = MORE; offer = null; draw(); }); });
   byId('mail-more').addEventListener('click', function () { shown += MORE * 2; draw(); });
   B.page('mail', byId('mail-page'), function () { shown = MORE; draw(); });
   C.watch(draw);

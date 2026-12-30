@@ -133,7 +133,7 @@ async function look(browser, m, html, n) {
       const check = async part => {
         const r = await page.evaluate(() => {
           const top = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body, wide = document.documentElement.scrollWidth - innerWidth;
-          const out = [...document.querySelectorAll('body *')].find(x => { const b = x.getBoundingClientRect(); return b.width && b.right > innerWidth + 1 && !x.closest('.week, .cal-week, .filters, .places'); });
+          const out = [...document.querySelectorAll('body *')].find(x => { const b = x.getBoundingClientRect(); return b.width && b.right > innerWidth + 1 && !x.closest('.week, .cal-week, .places'); });
           return { text: top.innerText, wide: Math.max(wide, top.scrollWidth - top.clientWidth), out: out && `${out.tagName} ${out.className} “${out.textContent.trim().slice(0, 30)}”`, hacked: window.HACKED };
         });
         const nonsense = r.text.match(/.{0,40}(?:\bundefined\b|\bNaN\b|\[object |Invalid Date|\{\{).{0,40}/);
@@ -168,44 +168,57 @@ async function look(browser, m, html, n) {
         if (!await page.evaluate(() => JSON.parse(localStorage.getItem('briefing.stories.all.v1')).on)) throw new Error('all open is not remembered');
         await all.click(); if (await bodies.count()) throw new Error('not all close');
       });
-      if (chose(m, 'mail')) await press('one bucket at a time', async () => {
-        const seen = () => page.evaluate(() => {
-          const shown = x => x.getClientRects().length > 0, of = s => [...document.querySelectorAll(s)];
-          return { chosen: document.querySelector('#filters [aria-pressed="true"]')?.dataset.bucket, says: document.querySelector('#filter-says').textContent,
-            wrong: of('#view-briefing [data-in]').filter(x => shown(x) && !x.buckets.includes(document.querySelector('#filters [aria-pressed="true"]').dataset.bucket)).length,
-            parts: of('#view-briefing [data-in]').filter(shown).length, bare: of('#view-briefing [data-holds]').filter(g => shown(g) && ![...g.querySelectorAll(g.dataset.holds)].some(x => !x.classList.contains('off'))).map(g => g.innerText.slice(0, 60)) };
-        });
-        if (await page.locator('#filter-box').isHidden()) { if (await page.locator('#filters button').count() > 2) throw new Error('the buttons are not there'); return; }
-        const before = await seen(), ids = await page.locator('#filters button').evaluateAll(l => l.map(b => b.dataset.bucket));
-        if (before.chosen !== '') throw new Error('it does not start with all of it');
-        for (const [i, id] of ids.entries()) {
-          await page.locator('#filters button').nth(i).click();
-          const now = await seen();
-          if (now.chosen !== id) throw new Error('the button does not stay pressed');
-          if (id && now.wrong) throw new Error(`${now.wrong} parts of another bucket stay`);
-          if (id && now.bare.length) throw new Error(`a heading stands alone: ${now.bare[0]}`);
-          if (id && !now.says) throw new Error('it does not say what is shown');
-          if (i < 4) await check(`the bucket ${i}`);
+      // One filter for three pages: every choice shows what fits it and nothing else, and says so.
+      const filterOf = async place => { if (device === 'phone' && await page.locator(`#filter-${place}`).isHidden()) await page.click(`[aria-controls="filter-${place}"]`); return page.locator(`#filter-${place} [data-by]:visible`).evaluateAll(l => l.map(s => ({ by: s.dataset.by, values: [...s.options].map(o => o.value).filter(Boolean) }))); };
+      await press('the filter', async () => {
+        const seen = place => page.evaluate(place => {
+          const view = [...document.querySelectorAll('.view')].find(v => !v.hidden), shown = x => x.getClientRects().length > 0, rows = JSON.parse(document.getElementById('briefing-data').textContent).rows;
+          const parts = place === 'briefing' ? [...view.querySelectorAll('[data-in]')].filter(x => !x.closest('[hidden]')) : place === 'tasks' ? [...view.querySelectorAll('#task-list .row')].filter(r => !r.querySelector('.tick').checked && !r.hasAttribute('data-aside')) : [...view.querySelectorAll('.mail-row')];
+          const f = Object.fromEntries([...view.querySelectorAll('[data-by]')].map(s => [s.dataset.by, s.disabled ? '' : s.value]));
+          const of = x => { if (place !== 'mail') return { via: x.dataset.via.split(' '), buckets: x.buckets || [], level: x.dataset.level }; const r = rows.find(r => `mail-${r[0]}` === x.querySelector('.mail-open').id); return { via: ['mail', r[13]], buckets: [x.querySelector('select').value], level: r[14] }; };
+          const fits = x => { const i = of(x); return (!f.from || i.via.includes(f.from)) && (!f.bucket || i.buckets.includes(f.bucket)) && (!f.level || i.level === f.level); };
+          return { f, says: view.querySelector('.filter-says').hidden ? '' : view.querySelector('.filter-says span').textContent, button: view.querySelector('.filter-open').textContent, all: parts.length,
+            wrong: parts.filter(x => shown(x) && !fits(x)).length, lost: place === 'mail' ? 0 : parts.filter(x => !shown(x) && fits(x)).length, shown: parts.filter(shown).length,
+            bare: [...view.querySelectorAll('[data-holds]')].filter(g => shown(g) && ![...g.querySelectorAll(g.dataset.holds)].some(x => !x.classList.contains('off'))).map(g => g.innerText.slice(0, 60)) };
+        }, place);
+        for (const place of ['briefing', 'tasks', ...(chose(m, 'mail') ? ['mail'] : [])]) {
+          await go(place);
+          const start = await seen(place), picks = await filterOf(place);
+          if (start.says || Object.values(start.f).some(Boolean)) throw new Error(`${place} does not start with everything`);
+          if (!picks.some(x => x.by === 'level')) throw new Error(`${place} has no priority to choose`);
+          if (chose(m, 'mail') && place !== 'mail' && !picks.some(x => x.by === 'from')) throw new Error(`${place} cannot choose where it is from`);
+          for (const { by, values } of picks) for (const value of values) {
+            const pick = page.locator(`#filter-${place} [data-by="${by}"]`);
+            await pick.selectOption(value);
+            const now = await seen(place), at = `${place}, ${by} ${value}`;
+            if (now.f[by] !== value || !now.says || now.button !== 'Filter, 1 on') throw new Error(`${at}: it does not say what is shown`);
+            if (now.wrong || now.lost) throw new Error(`${at}: ${now.wrong} too many, ${now.lost} missing`);
+            if (now.bare.length) throw new Error(`${at}: a heading stands alone: ${now.bare[0]}`);
+            if (by === 'level') await check(`${place}, only ${value}`);
+            await page.locator(`[data-says="${place}"] [data-clear]`).click();
+          }
+          const after = await seen(place);
+          if (after.shown !== start.shown || after.says) throw new Error(`${place}: not everything comes back: ${after.shown} of ${start.shown}`);
         }
+        // What is chosen on one page holds on the others, and a text is in no bucket.
+        await go('briefing'); await filterOf('briefing'); await page.selectOption('#filter-briefing [data-by="level"]', 'high'); await go('tasks');
+        if ((await seen('tasks')).f.level !== 'high') throw new Error('the choice does not hold under Tasks');
+        const from = (await filterOf('tasks')).find(x => x.by === 'from')?.values || [], bucket = page.locator('#filter-tasks [data-by="bucket"]');
+        if (from.includes('text') && await bucket.count()) { await page.selectOption('#filter-tasks [data-by="from"]', 'text'); if (!await bucket.isDisabled()) throw new Error('texts can be in a bucket'); }
+        await page.click('[data-says="tasks"] [data-clear]'); await go('briefing');
+        if ((await seen('briefing')).says) throw new Error('clearing it does not hold');
         const places = await page.evaluate(() => [...document.querySelectorAll('.story')].map(s => s.buckets));
-        if (places.some(p => !p.length) && m.mail().some(t => t.kind === 'work')) throw new Error('a story is in no bucket');
-        // Under Tasks a bucket is chosen by itself.
-        await go('tasks'); if (device === 'phone') await page.click('#task-more');
-        await page.evaluate(() => { window.OPEN = [...document.querySelectorAll('#task-list .row')].filter(r => r.getClientRects().length); });
-        for (const id of ids.filter(Boolean)) {
-          await page.selectOption('#task-bucket', id);
-          const [seen, fit] = await page.evaluate(id => [[...document.querySelectorAll('#task-list .row')].filter(r => r.getClientRects().length).length, window.OPEN.filter(r => r.buckets.includes(id)).length], id);
-          if (seen !== fit) throw new Error(`Tasks shows ${seen} of ${fit}`);
-        }
-        await page.selectOption('#task-bucket', ''); await go('briefing');
-        await page.locator('#filters button').first().click();
-        const after = await seen();
-        if (after.parts !== before.parts || after.says) throw new Error(`not everything comes back: ${after.parts} of ${before.parts}`);
+        if (chose(m, 'mail') && places.some(p => !p.length) && m.mail().some(t => t.kind === 'work')) throw new Error('a story is in no bucket');
+      });
+      if (chose(m, 'mail')) await press('a bucket on the briefing opens its mail', async () => {
+        const line = page.locator('#mail-side .bucket-line').first(); if (!await line.count()) return;
+        await line.click(); if (!await page.locator('#filter-mail [data-by="bucket"]').inputValue()) throw new Error('the mail is not of that bucket');
+        await go('briefing'); if (await page.locator('[data-says="briefing"]').isVisible()) throw new Error('the briefing stays narrowed');
       });
       await press('a story follows its mail to another bucket', async () => {
         const story = page.locator('.story[data-in^="s"]').first(); if (!await story.count()) return;
         const k = (await story.getAttribute('data-in')).split(' ')[0], was = await story.evaluate(s => s.buckets[0]);
-        const to = await page.locator('#filters button').evaluateAll((l, was) => l.map(b => b.dataset.bucket).find(id => id && id !== was), was); if (!to) return;
+        const to = await page.locator('#filter-briefing [data-by="bucket"] option').evaluateAll((l, was) => l.map(o => o.value).find(id => id && id !== was), was); if (!to) return;
         const t = JSON.parse(html.match(/id="briefing-data">([\s\S]*?)<\/script>/)[1]).rows.find(r => r[0] === k)?.[1]; if (!t) return;
         await page.evaluate(([t, to]) => window.briefing.choices.change('moves', d => ({ map: { ...d.map, [t]: { to, at: new Date().toISOString() } } })), [t, to]);
         if (!await story.evaluate((s, to) => s.buckets.includes(to) && s.querySelector('.in-bucket').textContent, to)) throw new Error('it stays where it was');

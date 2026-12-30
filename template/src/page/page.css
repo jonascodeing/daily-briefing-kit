@@ -101,14 +101,20 @@ h1 { max-width: 960px; font-size: clamp(27px, 3.2vw, 40px); line-height: 1.18; f
 #plans-in { padding: 0 clamp(16px, 3vw, 26px) 18px; }
 .proposals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 40px; }
 
-/* Which bucket the briefing shows. On a phone they are one row to swipe, so that the stories stay near the top. */
+/* The filter is the same row on three pages. On a phone one button opens it, so that the list stays near the top. */
 #filter-box { margin-bottom: 26px; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.filters + p:not(:empty) { margin-top: 10px; }
-/* On a phone the buckets are one row to swipe, so that the stories stay near the top. */
-@media (max-width: 599px) { .filters { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--pad)); padding: 4px var(--pad); scrollbar-width: none; } .filters button { flex: none; } }
-.filters button { min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 15px; font-weight: 600; }
-.filters button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.filters { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 250px)); gap: 10px 14px; }
+.filter-says { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.filter-says .link-btn { min-height: 32px; font-size: inherit; }
+.tools select.on, .filter-open.on { border: 2px solid var(--ink); font-weight: 600; }
+.tools select:disabled { background: transparent; color: var(--muted); opacity: 1; }
+@media (min-width: 701px) { .filter-open { display: none; } }
+@media (max-width: 700px) { .filters { grid-template-columns: 1fr; } .filters:not(.all) { display: none; } #filter-box { grid-template-columns: 1fr; } }
+/* Not gold: that is for what waits on him. */
+.level { display: inline-block; font-size: 15px; font-weight: 700; color: var(--ink); }
+.level i { font-style: normal; font-weight: 400; }
+.level::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #A33B20; }
+.done .level, .settled .level { display: none; }
 
 .group + .group { margin-top: 48px; }
 .group-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 8px; padding-bottom: 12px; border-bottom: 3px solid var(--ink); }
@@ -264,9 +270,9 @@ footer { box-sizing: content-box; padding: 24px var(--pad) 48px; font-size: 15px
 .pick button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 @media (max-width: 480px) { .pick { gap: 6px; } .pick button { padding: 0 8px; font-size: 14.5px; } }
 .pick .n { margin-left: 4px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px 14px; align-items: end; }
-@media (min-width: 701px) { #task-more { display: none; } .tools .find { grid-column: span 2; } }
-@media (max-width: 700px) { .tools { grid-template-columns: 1fr 1fr; } .tools .find { grid-column: 1 / -1; } .tools:not(.all) .extra { display: none; } }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 250px)); gap: 10px 14px; align-items: end; }
+@media (min-width: 701px) { .tools .find { grid-column: span 2; } }
+@media (max-width: 700px) { .tools { grid-template-columns: 1fr 1fr; } .tools .find { grid-column: 1 / -1; } }
 .tools label span { display: block; margin-bottom: 3px; font-size: 14px; font-weight: 600; color: var(--label); }
 .tools input, .tools select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
 #task-list .head { margin-top: 22px; }
@@ -410,9 +416,6 @@ dialog::backdrop { background: var(--cream); }
 .bucket-line:hover { color: var(--link); }
 #mail-side .mail-line { width: 100%; padding: 10px 0; border-bottom: 1px solid var(--hair); }
 .bucket-line b { font-variant-numeric: tabular-nums; }
-.tools .tickbox { display: flex; align-items: center; gap: 10px; min-height: 44px; align-self: end; cursor: pointer; }
-.tools .tickbox input { width: 21px; height: 21px; margin: 0; }
-.tools .tickbox span { margin: 0; font-size: 15px; line-height: 1.25; color: var(--ink); }
 .hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pick button { max-width: 100%; }
 #mail-page .band, #calendar-page .band { padding-block: 20px; }

@@ -184,7 +184,8 @@ buckets, in their own words, one line for each message that no rule or habit pla
 conversations that need their line. Write `/tmp/sorted.json`:
 ```json
 { "people": ["s1ab2c", "s9xyz0"], "money": ["s4k2m1"],
-  "lines": { "s1ab2c": "Joan quotes $1,250 for the fence and needs a yes or no by Friday." } }
+  "lines": { "s1ab2c": "Joan quotes $1,250 for the fence and needs a yes or no by Friday." },
+  "matters_most": ["s1ab2c"], "can_wait": ["s4k2m1"] }
 ```
 - **A bucket for every message listed.** Use the words before the colon in the list of buckets,
   and `rest` for what fits nowhere. Go by what the bucket says belongs there, not by its name
@@ -196,6 +197,13 @@ conversations that need their line. Write `/tmp/sorted.json`:
   If {{NAME}} wrote last, say what they are waiting for: "You sent the form on Monday; Lena has
   not answered yet." A notice needs only its fact: "Your order of two shovels arrives Tuesday."
   Every number, name and date comes from the text. The script refuses a number that is not there.
+- **What matters most, and what can wait.** {{NAME}} can filter the page by priority, and the tasks are
+  ordered by it. Under `matters_most` name the few conversations that {{NAME}} would regret missing today:
+  something with a real consequence, someone close who needs them, money or a place that will be lost, and
+  whatever "What {{NAME}} asked for" in the file names. A sender who writes "urgent" to sell something is not
+  one. Under `can_wait` name what would do no harm if it were read next week. Leave out everything
+  between the two, and leave both out when there is none. Only names listed in the file count, and it
+  holds until someone writes there again. Deadlines the script reads itself.
 
 Decide from what you see in the file; do not open messages for this. Then:
 ```bash
@@ -343,7 +351,8 @@ THEN write `/tmp/brief.json`:
       "title": "Concise item title (not the email subject line)",
       "synopsis": "What the closed story says. 1-2 sentences, at most 240 characters. See below.",
       "account": "which mailbox this belongs to",
-      "priority": 1-5 (5 = highest; the page orders items by it, descending),
+      "priority": 1-5 (5 = highest; the page orders items by it, descending. It says "High priority" beside
+        4 and 5 and beside what is due by tomorrow, and shows 1 and 2 as low),
       "status": "action_required | awaiting_reply | monitoring | new | resolved",
       "background": "Compressed context, 1–3 sentences. From memory + older traffic. Omit for brand-new items.",
       "development": "What changed since the last brief (or 'No response in N days').",
@@ -468,7 +477,8 @@ Beside `items`:
   the name, so start with a verb. Other emails are folded beneath automatically.
 - `otherActions`: open action items and texts that belong to no item, reworded as
   what he has to do. Whatever you do not cover is still listed as "Answer …", so
-  nothing is lost.
+  nothing is lost. One with a day set for it needs an entry with `dueAt`: the list is
+  ordered by day first. The script finds only a plain "by Friday" itself.
 - `setAside`: open items or threads that need nothing (thanks, news, a delivery
   notice), each with the reason. They move to a fold. When unsure, leave it out.
 - What you set aside stays aside in later runs, until someone writes there again.

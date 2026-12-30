@@ -84,10 +84,15 @@ try a change to it in a real account too.
 
 A person sorts their mail into buckets on the page, and says there what matters to them. The page
 keeps that in its own store (`choices/buckets`, `moves`, `wishes`, `page`), which only they and
-their Claude can open. The buttons above the stories show one bucket at a time (`src/page/filter.js`):
-each story, task and plan carries the short names of the mail it is about (`data-in`, from `mailFinder`),
-and the page looks up which bucket that mail is in now. Each run reads it with `db_list`, sorts what is new (`src/buckets.mjs`,
+their Claude can open. Each story, task and plan carries the short names of the mail it is about (`data-in`,
+from `mailFinder`), and the page looks up which bucket that mail is in now. Each run reads it with `db_list`, sorts what is new (`src/buckets.mjs`,
 `src/sort-mail.mjs`) and remembers who always goes where. Nothing is moved in the mailbox.
+
+One filter serves the Briefing, Tasks and Mail (`filterBar`, `src/page/filter.js`): where something comes from
+(`data-via`), the bucket within email, and how pressing it is (`data-level`). One choice holds on all three.
+`src/priority.mjs` decides that level for stories, tasks and mail alike, and orders the tasks within a day by it. The run's
+judgement counts first (`priority` of a story, `matters_most` and `can_wait` for mail), then plain rules, which say
+why on the page. It also finds the day in "please answer by Friday".
 
 In the same step the run writes one line for each conversation that is new or has a new message
 (`src/synopsis.mjs`). The page shows it while the conversation is closed. Stories have a `synopsis` for the

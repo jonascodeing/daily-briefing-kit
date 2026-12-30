@@ -174,15 +174,18 @@
     var id = idsOf(row.querySelector('.tick'))[0], moved = put()[id];
     return moved && Date.parse(moved.at) >= askedAt(row.querySelector('.tick')) ? moved.aside : row.hasAttribute('data-aside');
   }
-  // One bucket can be chosen for the briefing. filter.js notes on each part which buckets its mail is in.
-  var bucket = '';
-  function isIn(el, id) { return !id || (el.buckets || []).indexOf(id) >= 0; }
+  // What the filter shows on each place (filter.js, which also notes on each part which buckets its mail is in).
+  var only = { briefing: {}, tasks: {} };
+  function isOn(f) { return !!(f.from || f.bucket || f.level); }
+  function fits(el, f) {
+    return (!f.from || text(el, 'via').split(' ').indexOf(f.from) >= 0) && (!f.bucket || (el.buckets || []).indexOf(f.bucket) >= 0) && (!f.level || text(el, 'level') === f.level);
+  }
   function count() {
     var rows = all('#task-list .row'), n = { open: 0, later: 0, done: 0, aside: 0 }, more = [];
     rows.forEach(function (r) {
       var is = stateOf(r);
       n[is]++;
-      if (is === 'open' && text(r, 'kind') !== 'story' && isIn(r, bucket)) more.push(r);
+      if (is === 'open' && text(r, 'kind') !== 'story' && fits(r, only.briefing)) more.push(r);
     });
     all('.open-count').forEach(function (el) { el.textContent = n.open; });
     // The briefing shows stories. What is on the list beside them gets one line there.
@@ -301,8 +304,8 @@
   var PUT = 'briefing.tasks.aside.v1';
   function put() { return read(PUT); }
   var list = byId('task-list'), current = 'open';
-  var picks = { find: byId('task-find'), sort: byId('task-sort'), kind: byId('task-kind'), bucket: byId('task-bucket'), project: byId('task-project') };
-  var KINDS = { story: 'From the stories', email: 'Email', text: 'Texts', event: 'Calendar', own: 'Your own' };
+  var picks = { find: byId('task-find'), sort: byId('task-sort'), project: byId('task-project') };
+  var LEVELS = ['high', 'normal', 'low'];
   var NOTES = {
     open: '', later: 'You put these off. Each comes back by itself on its day, or sooner if someone writes to you about it.', done: 'What you ticked and what was ticked for you, in the last 30 days. Untick anything that is not done after all, and it goes back on your list.',
     aside: 'These do not seem to need you, each with the reason. Move back any that do.'
@@ -316,7 +319,7 @@
     old: function (a, b) { return (Number(text(a, 'when')) || Infinity) - (Number(text(b, 'when')) || Infinity) || 0; },
     who: function (a, b) { return !text(a, 'who') - !text(b, 'who') || text(a, 'who').localeCompare(text(b, 'who')) || ORDER.new(a, b); },
     project: function (a, b) { var x = kept(text(a, 'project')), y = kept(text(b, 'project')); return !x - !y || (x || '').localeCompare(y || '') || ORDER.due(a, b); },
-    kind: function (a, b) { var k = Object.keys(KINDS); return k.indexOf(text(a, 'kind')) - k.indexOf(text(b, 'kind')) || ORDER.new(a, b); }
+    level: function (a, b) { return LEVELS.indexOf(text(a, 'level')) - LEVELS.indexOf(text(b, 'level')) || ORDER.due(a, b); }
   };
   function finished(row) { return doneAt(row.querySelector('.tick')); }
   function dayOf(at) {
@@ -326,18 +329,21 @@
   /** Put the rows in order under their headings and hide what does not match. On paper: all that is open. */
   function arrange(paper) {
     var tab = paper === true ? 'open' : current;
-    var words = picks.find.value.trim().toLowerCase().split(/\s+/).filter(Boolean), sort = picks.sort.value, last = null, shown = 0;
+    var words = picks.find.value.trim().toLowerCase().split(/\s+/).filter(Boolean), sort = picks.sort.value, last = null, shown = 0, here = [];
+    // How pressing something was says nothing once it is done.
+    if (tab === 'done' && sort === 'level') sort = 'due';
     all('.head', list).forEach(function (h) { h.remove(); });
     // What is done has no due date left; what counts is when.
     picks.sort.options[0].textContent = tab === 'done' ? 'Date done' : tab === 'later' ? 'Return day' : 'Due date';
     all('.row', list).sort(tab === 'done' && sort === 'due' ? function (a, b) { return finished(b) - finished(a); } : tab === 'later' && sort === 'due' ? function (a, b) { return until(a).localeCompare(until(b)); } : ORDER[sort]).forEach(function (row) {
       var says = row.textContent.toLowerCase();
-      var fits = stateOf(row) === tab && (paper === true || (!picks.kind.value || text(row, 'kind') === picks.kind.value) && isIn(row, picks.bucket.value) && (!picks.project.value || text(row, 'project') === picks.project.value) &&
-        words.every(function (w) { return says.indexOf(w) >= 0; }));
-      row.hidden = !fits;
-      if (fits) {
+      var is = stateOf(row) === tab && (paper === true || (!picks.project.value || text(row, 'project') === picks.project.value) && words.every(function (w) { return says.indexOf(w) >= 0; }));
+      if (is) here.push(row);
+      if (is && paper !== true) is = fits(row, only.tasks);
+      row.hidden = !is;
+      if (is) {
         shown++;
-        var head = sort === 'due' ? (tab === 'open' ? (text(row, 'back') ? 'You asked to be reminded' : text(row, 'group')) : tab === 'done' ? dayOf(finished(row)) : tab === 'later' ? 'Back on ' + dayName(until(row), true) : '') : sort === 'kind' ? KINDS[text(row, 'kind')] : sort === 'who' ? text(row, 'who') || 'No one in particular' : sort === 'project' ? kept(text(row, 'project')) || 'Not in a project' : '';
+        var head = sort === 'due' ? (tab === 'open' ? (text(row, 'back') ? 'You asked to be reminded' : text(row, 'group')) : tab === 'done' ? dayOf(finished(row)) : tab === 'later' ? 'Back on ' + dayName(until(row), true) : '') : sort === 'level' ? { high: 'High priority', normal: 'Normal priority', low: 'Low priority' }[text(row, 'level')] : sort === 'who' ? text(row, 'who') || 'No one in particular' : sort === 'project' ? kept(text(row, 'project')) || 'Not in a project' : '';
         if (head && head !== last) {
           var li = document.createElement('li'), h = document.createElement('h3');
           li.className = 'head'; h.textContent = last = head; li.appendChild(h); list.appendChild(li);
@@ -350,19 +356,14 @@
       }
       list.appendChild(row);
     });
-    var narrowed = words.length || picks.kind.value || picks.bucket.value || picks.project.value;
+    var narrowed = words.length || isOn(only.tasks) || picks.project.value;
     var none = byId('task-none');
     none.hidden = shown > 0;
-    none.textContent = narrowed ? 'Nothing matches. Clear the search or the filters to see the rest.' : { open: 'Nothing is waiting on you.', later: 'Nothing is put off.', done: 'Nothing ticked yet.', aside: 'Nothing is set aside.' }[tab];
+    none.textContent = narrowed ? 'Nothing matches. Clear the search or the filter to see the rest.' : { open: 'Nothing is waiting on you.', later: 'Nothing is put off.', done: 'Nothing ticked yet.', aside: 'Nothing is set aside.' }[tab];
     byId('task-note').textContent = NOTES[tab];
     byId('task-note').hidden = !NOTES[tab];
-    // On a phone the filters are folded away, so the button says when one is on.
-    var on = [picks.kind, picks.bucket, picks.project].filter(function (x) { return x.value; }).length;
-    byId('task-more').textContent = on ? 'Filter, ' + on + ' on' : 'Filter';
+    if (paper !== true && window.briefing && window.briefing.filter) window.briefing.filter.tasks(here, shown, !!picks.project.value);
   }
-  byId('task-more').addEventListener('click', function () {
-    byId('task-more').setAttribute('aria-expanded', String(byId('task-tools').classList.toggle('all')));
-  });
   all('[data-tab]').forEach(function (b) {
     b.addEventListener('click', function () {
       showTab(b.getAttribute('data-tab'));
@@ -370,6 +371,7 @@
   });
   function showTab(tab) {
     current = tab;
+    if (window.briefing.filter) window.briefing.filter.tab(tab);
     all('[data-tab]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-tab') === tab)); });
     closeForms(); arrange(); count();
   }
@@ -546,6 +548,10 @@
       aboutOwn(row.querySelector('.about'), t);
       row.setAttribute('data-due', t.due ? t.due + 'T' + (t.time || '24:00') : '');
       row.setAttribute('data-group', groupOf(t.due));
+      var high = !!t.due && t.due <= addDays(today, 1), says = row.querySelector('.level');
+      row.setAttribute('data-level', high ? 'high' : 'normal');
+      if (says) says.remove();
+      if (high) words.after(el('span', 'level', 'High priority'));
       row.setAttribute('data-when', t.made || 0);
       row.setAttribute('data-place', -(t.made || 0));
       row.setAttribute('data-from', t.project || '');
@@ -858,16 +864,17 @@
   }
   window.addEventListener('hashchange', follow);
   window.addEventListener('popstate', follow);
-  /** Show only what belongs to one bucket, or everything. */
-  function narrow(id) {
-    bucket = id;
-    all('#view-briefing [data-in]').forEach(function (el) { el.classList.toggle('off', !isIn(el, bucket)); });
+  /** Show only what fits the filter: `f` says what is chosen for each place. */
+  function narrow(f) {
+    only = f;
+    var on = isOn(only.briefing);
+    all('#view-briefing [data-in]').forEach(function (el) { el.classList.toggle('off', !fits(el, only.briefing)); });
     // A heading with nothing left under it goes too.
     all('#view-briefing [data-holds]').forEach(function (el) {
-      el.classList.toggle('off', !!bucket && !all(el.getAttribute('data-holds'), el).some(function (x) { return !x.classList.contains('off'); }));
+      el.classList.toggle('off', on && !all(el.getAttribute('data-holds'), el).some(function (x) { return !x.classList.contains('off'); }));
     });
     var none = byId('none-here');
-    if (none) none.hidden = !bucket || all('.stories .story').some(function (x) { return !x.classList.contains('off'); });
+    if (none) none.hidden = !on || all('.stories .story').some(function (x) { return !x.classList.contains('off'); });
     if (openAll) openAll.hidden = !inSight().length;
     nameOpenAll(); count(); arrange();
   }
@@ -1151,7 +1158,7 @@
     for (var up = el; up && up !== document.body; up = up.parentNode) {
       var b = up.id && document.querySelector('[data-opens~="' + up.id + '"]');
       if (b && !isOpen(b)) unfold(b, true);
-      if (up.classList.contains('off')) { var every = document.querySelector('#filters [data-bucket=""]'); if (every) every.click(); else narrow(''); }
+      if (up.classList.contains('off')) window.briefing.filter.clear();
     }
     nameOpenAll();
   }
@@ -1164,7 +1171,7 @@
     flash(spot || el);
   }
   function toTask(row, spot) {
-    picks.find.value = picks.kind.value = picks.bucket.value = picks.project.value = '';
+    picks.find.value = picks.project.value = ''; window.briefing.filter.clear();
     go('tasks'); showTab(stateOf(row));
     // Found in what the row opens to: open it.
     if (spot && spot.closest('.about')) openTask(row, true);
