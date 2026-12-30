@@ -5,6 +5,7 @@
  *
  * It sees the addresses and titles of tabs, and those only in the moment a new tab has opened. It
  * reads no mail, sends nothing anywhere, and writes down only what it did, without names or subjects.
+ * Where an account is not signed in, one sign-in page per profile stays open and takes every further email.
  * A tab that was not opened just now is never closed. With Command held down, a click opens a tab of
  * its own as usual.
  *
@@ -14,7 +15,7 @@ var CHROME = 'com.google.Chrome', EVERY = 0.6; // seconds between two looks
 var QUIET = 8000;    // Chrome has just started and opens the tabs of last time: those are not new
 var FRESH = 30000;   // for so long a new tab can still turn out to be an email
 var SETTLE = 4000;   // so long a page may be on its way through Google's sign-in
-var AGAIN = 60000;   // an email handed to another profile is not handed on again
+var AGAIN = 60000;   // so long an email handed to another profile may take to arrive there
 var SHIFT = 1800000; // then it ends and macOS starts it anew, so that it never grows
 
 // ── addresses ────────────────────────────────────────────────────────────────
@@ -77,22 +78,37 @@ function look(mac, memory, now) {
 
   var tabs = mac.tabs();
   if (!tabs) return 'waiting'; // tabs moved while they were read: the next look sees them
-  tabs.forEach(function (tab) { if (fresh[tab.id]) decide(mac, memory, tab, tabs, now); });
+  // First what each new tab is, then what becomes of it. Once something was moved the list is old, and the next look goes on.
+  [meet, decide].some(function (step) { return tabs.some(function (tab) { return fresh[tab.id] && step(mac, memory, tab, tabs, now); }); });
   return 'waiting';
 }
 
+/** The address that opens an email in this account, by way of Google's choice of an account: where it has to sign in, that is asked. */
+function chooser(email, mail) {
+  var there = 'https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(email) + '#all/' + mail;
+  return 'https://accounts.google.com/AccountChooser?Email=' + encodeURIComponent(email) + '&continue=' + encodeURIComponent(there);
+}
+
+/** Whether a new tab is an email that was clicked. Says so if it moved something. */
+function meet(mac, memory, tab, tabs, now) {
+  var mine = memory.fresh[tab.id], link = linkIn(tab.url), handed = memory.handed;
+  // Opened behind the page, with Command, is a tab that was wanted.
+  if (tab.incognito || (link && !mine.link && !tab.active)) { delete memory.fresh[tab.id]; return false; }
+  if (link && mine.link && link.email) mine.link.email = link.email;
+  if (!link || mine.link) return false; // still empty, or a page on the way there
+  mine.link = link;
+  if (!handed || !handed.tab || handed.tab === tab.id || handed.mail !== link.mail || now - handed.at > AGAIN) return false;
+  // It has arrived in the profile it was handed to, so the first one can go.
+  var first = handed.tab;
+  mine.arrived = true; handed.tab = '';
+  if (tabs.some(function (t) { return t.id === first; })) mac.close(first);
+  return true;
+}
+
+/** What becomes of one that is. Says so if it moved something. */
 function decide(mac, memory, tab, tabs, now) {
-  var mine = memory.fresh[tab.id], done = function (what) { delete memory.fresh[tab.id]; if (what) memory.did.push({ at: now, did: what }); };
-  if (tab.incognito) return done();
-  var link = linkIn(tab.url), handed = memory.handed && now - memory.handed.at < AGAIN ? memory.handed : null;
-  if (link && !mine.link) {
-    if (!tab.active) return done(); // opened behind the page, with Command: that tab was wanted
-    mine.link = link;
-    // It has arrived in the profile it was handed to, so the first one can go.
-    if (handed && handed.mail === link.mail && handed.tab && handed.tab !== tab.id) { mac.close(handed.tab); handed.tab = ''; }
-  }
-  if (!mine.link) return; // still empty, or a page on the way there
-  if (link && link.email) mine.link.email = link.email;
+  var mine = memory.fresh[tab.id], done = function (what) { delete memory.fresh[tab.id]; memory.did.push({ at: now, did: what }); return what; };
+  if (!mine.link) return;
 
   // Google takes the account out of the address. Then the title says it, as soon as Gmail is there.
   var here = gmail(tab.url), owner = here ? ownerIn(tab.title) : '', email = mine.link.email || owner;
@@ -110,18 +126,30 @@ function decide(mac, memory, tab, tabs, now) {
   if (!email) return;
   if (owner === email) return done('no Gmail tab was open for this account, so the new one stays');
 
+  // A sign-in page that an earlier email left open takes this one too, so that there is never a second one in a profile.
+  var signIn = !mine.arrived && tabs.filter(function (t) {
+    var theirs = memory.fresh[t.id], asks = t.id !== tab.id && !t.incognito && !(memory.handed && memory.handed.tab === t.id && now - memory.handed.at < AGAIN) && atSignIn(t.url) && linkIn(t.url);
+    if (!asks || !asks.email || (theirs && !theirs.arrived && Number(t.id) > Number(tab.id))) return false; // of two new ones the later email counts
+    return asks.email === email || mac.profileOf(asks.email) === mac.profileOf(email);
+  })[0];
+  if (signIn) {
+    mac.show(signIn.id, chooser(email, mine.link.mail), tab.id);
+    if (memory.fresh[signIn.id]) memory.fresh[signIn.id] = { since: now, link: mine.link, arrived: memory.fresh[signIn.id].arrived };
+    return done('shown in the sign-in page that was open already');
+  }
+
   // It stands at the sign-in, or in the wrong mailbox: this profile does not have the account.
   if (!atSignIn(tab.url) && !owner) { mine.wrong = 0; return; }
   if (!mine.wrong) { mine.wrong = now; return; }
   if (now - mine.wrong < SETTLE) return;
-  if (handed && handed.mail === mine.link.mail) return done('no profile opens this account');
-  var folder = mac.profileOf(email);
-  if (!folder) return done('no profile has this account');
+  var folder = mine.arrived ? '' : mac.profileOf(email);
+  if (!folder) {
+    if (!atSignIn(tab.url)) mac.show(tab.id, chooser(email, mine.link.mail)); // some other mailbox is of no use
+    return done(mine.arrived ? 'the profile that has this account asks to sign in' : 'no profile has this account, so it asks to sign in');
+  }
   memory.handed = { mail: mine.link.mail, tab: tab.id, at: now };
-  // By way of the choice of an account: where it has to sign in again, that is asked, and it is not some other mailbox that opens.
-  var there = 'https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(email) + '#all/' + mine.link.mail;
-  mac.openIn(folder, 'https://accounts.google.com/AccountChooser?Email=' + encodeURIComponent(email) + '&continue=' + encodeURIComponent(there));
-  done('opened in the profile that has this account');
+  mac.openIn(folder, chooser(email, mine.link.mail));
+  return done('opened in the profile that has this account');
 }
 
 /** Which Chrome profile an account is signed in to, from Chrome's own two lists. A profile's own account comes first. */
@@ -159,7 +187,7 @@ function chromeOnMac(chrome, home, read, shell) {
     /** The email first: if that fails, the new tab is still there. */
     show: function (id, address, spare) {
       on(id, function (window, tab) { if (tab.url() !== address) tab.url = address; });
-      mac.close(spare);
+      if (spare) mac.close(spare);
       on(id, function (window, tab, place) { window.activeTabIndex = place; });
       on(id, function (window) { if (window.minimized()) window.minimized = false; });
       on(id, function (window) { window.index = 1; });

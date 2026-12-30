@@ -27,7 +27,7 @@ const FENCE = '18f3a2b4c5d6e7f8', SEEDS = '18f3a2b4c5d6e7f9';
 function chrome(profiles) {
   let now = 1e12, next = 100;
   const windows = [], calls = [], c = {
-    windows, calls, open: true, get now() { return now; },
+    windows, calls, due: [], open: true, get now() { return now; },
     window(profile, ...tabs) { const w = { id: next++, profile, tabs: [], active: 0, minimized: false, mode: 'normal' }; windows.unshift(w); for (const [url, title = ''] of tabs) c.add(w, url, title); return w; },
     add(w, url, title = '', { front = true } = {}) { const t = { id: next++, url, title, at: now }; const from = w.tabs[w.active]; w.tabs.push(t); if (front) { w.active = w.tabs.length - 1; t.from = from; } return t; },
     inbox: (w, account, number = 0) => c.add(w, `https://mail.google.com/mail/u/${number}/#inbox`, `Inbox (3) - ${account} - Gmail`),
@@ -41,6 +41,7 @@ function chrome(profiles) {
     /** What Google does with an address in the time that passes. */
     pass(ms) {
       now += ms;
+      for (const d of c.due.splice(0)) if (d.at <= now) d.open(); else c.due.push(d);
       for (const w of windows) for (const t of w.tabs) {
         if (t.done === t.url || now - t.at < 700) continue;
         const has = profiles[w.profile] || [], u = new URL(t.url);
@@ -50,7 +51,7 @@ function chrome(profiles) {
         if (n >= 0) {
           t.url = `https://mail.google.com/mail/u/${n}/${to.hash}`;
           if (now - t.at > 2000) { t.title = `A subject - with a dash - ${wants} - Gmail`; t.done = t.url; } else if (!t.title) { t.title = 'Gmail'; t.wants = wants; }
-        } else if (u.hostname === 'accounts.google.com') { t.url = t.done = `https://accounts.google.com/v3/signin/identifier?continue=${encodeURIComponent(to.href.split('#')[0])}&flowName=x${to.hash}`; t.title = 'Sign in - Google Accounts'; }
+        } else if (u.hostname === 'accounts.google.com') { t.url = t.done = `https://accounts.google.com/v3/signin/identifier?Email=${wants}&continue=${to.href.replaceAll('%', '%25').replaceAll('=', '%3D').replaceAll('#', '%23')}&dsh=S-1:2&flowName=WebLiteSignIn&flowEntry=ServiceLogin`; t.title = 'Sign in - Google Accounts'; }
         else { t.url = t.done = 'https://mail.google.com/mail/u/0/#inbox'; t.title = has[0] ? `Inbox - ${has[0]} - Gmail` : 'Gmail'; }
       }
       for (const w of windows) for (const t of w.tabs) if (t.wants && now - t.at > 2000) { t.title = `A subject - with a dash - ${t.wants} - Gmail`; delete t.wants; }
@@ -61,7 +62,7 @@ function chrome(profiles) {
   const need = x => { if (!x) throw Object.assign(new Error("Can't get object."), { errorNumber: -1728 }); return x; };
   const tabAt = (w, i) => new Proxy({}, {
     get: (_, k) => ({ url: () => need(need(windows[w]).tabs[i]).url, id: () => String(need(need(windows[w]).tabs[i]).id), title: () => need(need(windows[w]).tabs[i]).title, close: () => { calls.push('close'); c.close(need(need(windows[w]).tabs[i])); } })[k],
-    set: (_, k, v) => { assert.equal(k, 'url'); const t = need(need(windows[w]).tabs[i]); calls.push(`url ${v}`); const reload = t.url.split('#')[0] !== v.split('#')[0]; t.url = v; if (reload) { t.at = now; t.reloaded = true; } return true; }
+    set: (_, k, v) => { assert.equal(k, 'url'); const t = need(need(windows[w]).tabs[i]); calls.push(`url ${v}`); const reload = t.url.split('#')[0] !== v.split('#')[0]; t.url = v; if (reload) { t.at = now; t.title = ''; t.reloaded = true; } return true; }
   });
   const windowAt = w => new Proxy({}, {
     get: (_, k) => (k === 'tabs' ? new Proxy({}, { get: (_, i) => tabAt(w, Number(i)) }) : k === 'minimized' ? () => need(windows[w]).minimized : undefined),
@@ -86,9 +87,9 @@ function chrome(profiles) {
 }
 
 /** The helper at work on it, as its loop does it. */
-function helper(c, files = {}) {
+function helper(c, files = {}, slow = 0) {
   const box = load(), shell = [];
-  const mac = box.chromeOnMac(c.app, '/Users/maria', file => files[file.replace('/Users/maria/Library/Application Support/Google/Chrome/', '')], line => { shell.push(line); const [, folder, url] = line.match(/'--profile-directory=([^']+)' '([^']+)'$/); c.click(c.windows.find(w => w.profile === folder) || c.window(folder), url); });
+  const mac = box.chromeOnMac(c.app, '/Users/maria', file => files[file.replace('/Users/maria/Library/Application Support/Google/Chrome/', '')], line => { shell.push(line); const [, folder, url] = line.match(/'--profile-directory=([^']+)' '([^']+)'$/); const open = () => c.click(c.windows.find(w => w.profile === folder) || c.window(folder), url); if (slow) c.due.push({ at: c.now + slow, open }); else open(); });
   const memory = box.newMemory();
   const run = ms => { for (let t = 0; t < ms; t += 600) { box.look(mac, memory, c.now); c.pass(600); } };
   run(600);
@@ -160,11 +161,43 @@ test('an account that only another profile has opens there, once, and the sign-i
 test('an account no profile has stays at the sign-in, and one that never opens is not handed round', () => {
   const c = chrome({ Default: [HOME] }), w = c.window('Default', ['https://claude.ai/artifact/x', 'Daily briefing']), h = helper(c);
   c.click(w, link(WORK, FENCE)); h.run(20000);
-  assert.equal(h.shell.length, 0); assert.equal(count(c), 2); assert.deepEqual(h.did(), ['no profile has this account']);
+  assert.equal(h.shell.length, 0); assert.equal(count(c), 2); assert.deepEqual(h.did(), ['no profile has this account, so it asks to sign in']);
   // Chrome's list says the account is there, but it has to sign in again.
   const d = chrome({ Default: [HOME] }), v = d.window('Default', ['https://claude.ai/artifact/x', 'Daily briefing']), k = helper(d, { 'Local State': JSON.stringify({ profile: { info_cache: { 'Profile 1': { user_name: WORK } } } }) });
   d.click(v, link(WORK, FENCE)); k.run(40000);
   assert.equal(k.shell.length, 1); assert.equal(count(d), 3 - 1); // the page itself, and one sign-in in the right profile
+});
+
+/** The emails that sign-in pages lead to, whatever window they are in. */
+const asking = c => c.windows.flatMap(w => w.tabs.map(t => t.url)).filter(u => u.startsWith('https://accounts.google.com/')).map(u => decodeURIComponent(u).match(/#all\/(\w+)/)?.[1]);
+
+test('an account that is not signed in gets one sign-in page, and every further email takes that one', () => {
+  const profiles = { Default: [HOME] }, c = chrome(profiles), w = c.window('Default'); c.inbox(w, HOME); const page = c.add(w, 'https://claude.ai/artifact/x', 'Daily briefing');
+  let h = helper(c); const go = (account, id, ms) => { w.active = w.tabs.indexOf(page); c.click(w, link(account, id)); h.run(ms); };
+  for (const [account, id, ms] of [[WORK, FENCE, 9000], [WORK, SEEDS, 9000], [WORK, SEEDS, 9000], [CLUB, FENCE, 1200], [WORK, SEEDS, 600], [WORK, FENCE, 9000]]) {
+    go(account, id, ms); assert.equal(count(c), 3); assert.deepEqual(asking(c), [id]); assert.match(shown(c).url, /accounts\.google\.com/);
+  }
+  h = helper(c); go(WORK, SEEDS, 9000); assert.deepEqual(asking(c), [SEEDS]); // the helper was started anew in between
+  go(HOME, FENCE, 1200); assert.equal(shown(c).url, `https://mail.google.com/mail/u/0/#all/${FENCE}`); assert.deepEqual(asking(c), [SEEDS]); // one that is signed in does not touch it
+  profiles.Default.push(WORK); go(WORK, FENCE, 6000); assert.equal(shown(c).url, `https://mail.google.com/mail/u/1/#all/${FENCE}`); // now it is signed in
+  go(WORK, SEEDS, 6000); assert.equal(shown(c).url, `https://mail.google.com/mail/u/1/#all/${SEEDS}`); assert.equal(count(c), 3); assert.equal(h.shell.length, 0);
+});
+
+test('the same where a profile of its own has the account but is not signed in, however fast the emails are clicked', () => {
+  const files = { 'Local State': JSON.stringify({ profile: { info_cache: { Default: { user_name: HOME }, 'Profile 1': { user_name: WORK }, 'Profile 2': { user_name: CLUB } } } }) };
+  for (const slow of [0, 1500]) for (const between of [600, 1200, 3000, 4200, 4800, 5400, 6000, 7200, 12000, 70000]) {
+    const c = chrome({ Default: [HOME] }), w = c.window('Default'); c.inbox(w, HOME); const page = c.add(w, 'https://claude.ai/artifact/x', 'Daily briefing'), h = helper(c, files, slow);
+    for (const id of [FENCE, SEEDS, '18f3a2b4c5d6e701', '18f3a2b4c5d6e702']) { w.active = w.tabs.indexOf(page); c.click(w, link(WORK, id)); h.run(between); }
+    h.run(15000); const at = `${slow} ${between}`;
+    assert.deepEqual(asking(c), ['18f3a2b4c5d6e702'], at); assert.equal(count(c), 3, at); assert.equal(h.shell.length, 1, at); assert.equal(shown(c).profile, 'Profile 1', at);
+    w.active = w.tabs.indexOf(page); c.click(w, link(CLUB, FENCE)); h.run(15000); // another profile: a tab cannot move there, so it has one of its own
+    assert.equal(asking(c).length, 2, at); w.active = w.tabs.indexOf(page); c.click(w, link(CLUB, SEEDS)); h.run(15000); assert.equal(count(c), 4, at); assert.equal(shown(c).profile, 'Profile 2', at);
+  }
+});
+
+test('an email that ends in some other mailbox asks to sign in instead, once', () => {
+  const c = chrome({ Default: [WORK] }), w = c.window('Default'); c.inbox(w, WORK); const page = c.add(w, 'https://claude.ai/artifact/x', 'Daily briefing'), h = helper(c);
+  for (const id of [FENCE, SEEDS]) { w.active = w.tabs.indexOf(page); c.click(w, link(HOME, id)); h.run(12000); assert.equal(count(c), 3); assert.deepEqual(asking(c), [id]); }
 });
 
 test('it leaves every other tab alone', () => {
