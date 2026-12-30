@@ -4,7 +4,9 @@
  * A web page cannot choose a Chrome profile. A small helper on the Mac can
  * (mac/install-links.sh), so when it is switched on the page hands Google links
  * to it instead of opening them. It is off until the installer turns it on, and
- * stays off on every other device, where links behave as they always did.
+ * stays off on every other device, where links behave as they always did. The kit
+ * does not hold that helper, so the page only offers to switch it off. To show mail in
+ * the Gmail tab that is open already, there is setup/gmail-tab, for Chrome.
  *
  * Also runs the action kits: open and close, copy, and remembered ticks.
  */
@@ -79,12 +81,12 @@ function toast(text, label, fn) {
 function setProfiles(on) { writeStore(LINK_PREF, { on: on }); drawPref(); }
 function drawPref() {
   var el = document.getElementById('link-pref');
-  if (!el || !IS_MAC) return;
-  el.hidden = false;
-  el.textContent = profilesOn() ? 'Google links open in the Chrome profile for their account. ' : 'Google links open in this Chrome profile. ';
-  var b = document.createElement('button'); b.type = 'button'; b.className = 'link-btn';
-  b.textContent = profilesOn() ? 'Turn off' : 'Use matching profiles (needs the Mac helper)';
-  b.onclick = function () { setProfiles(!profilesOn()); };
+  if (!el) return;
+  el.hidden = !profilesOn();
+  if (el.hidden) return;
+  el.textContent = 'Google links open in the Chrome profile for their account. ';
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'link-btn'; b.textContent = 'Turn off';
+  b.onclick = function () { setProfiles(false); };
   el.appendChild(b);
 }
 if (location.hash === '#profile-links' && IS_MAC) {

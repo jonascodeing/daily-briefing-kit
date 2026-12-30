@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Briefing: one Gmail tab",
+  "version": "1.0",
+  "description": "Shows the emails you click in your daily briefing in the Gmail tab that is already open.",
+  "minimum_chrome_version": "121",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "host_permissions": ["https://mail.google.com/*"],
+  "content_security_policy": { "extension_pages": "default-src 'none'; script-src 'self'; connect-src 'none'" }
+}
