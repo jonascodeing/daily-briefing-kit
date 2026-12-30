@@ -58,6 +58,22 @@ async function questions({ browser, url, find, seed }) {
   };
   for (let i = 0; i < 9; i += 3) await Promise.all([lane(i), lane(i + 1), lane(i + 2)]);
 
+  // Claude shows the page in a frame and opens every link itself, whatever the page says. "Set up" must stay on the page there, also when it is pressed before the page is ready.
+  for (const [which, early] of [[0], [1], [2], [1, true]]) {
+    const where = `"Set up" number ${which + 1}${early ? ', pressed early' : ''}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce' }), page = await ctx.newPage();
+    page.setDefaultTimeout(5000);
+    await page.addInitScript(([n, early]) => {
+      window.addEventListener('click', e => { const a = e.target.closest?.('a[href^="http"]'); if (a) window.left = a.href; }, true);
+      if (early) new MutationObserver((_, me) => { const b = document.querySelectorAll('.start')[n]; if (b) { me.disconnect(); b.click(); } }).observe(document, { childList: true, subtree: true });
+    }, [which, early]);
+    try {
+      await page.goto(url); if (!early) await page.locator('.start').nth(which).click(); await page.waitForTimeout(200);
+      const [open, left] = await page.evaluate(() => [document.getElementById('flow').open, window.left]);
+      if (!open) find(where, 'the questions do not come up'); if (left) find(where, `it leads away to ${left.slice(0, 40)}`);
+    } catch (e) { find(where, e.message); }
+    await ctx.close();
+  }
+
   // Straight through on each computer: what Claude is told must be what was chosen.
   for (const [platform, computer, plan, training] of [['MacIntel', 'Mac', 'Personal', true], ['Win32', 'Windows', 'Personal', false], ['MacIntel', 'Mac', 'Business', null]]) {
     const where = `the setup on ${computer}, ${plan}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce', timezoneId: 'America/Denver' }), page = await ctx.newPage();

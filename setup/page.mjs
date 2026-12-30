@@ -43,9 +43,8 @@ const picture = (all, name) => `data:image/webp;base64,${fs.readFileSync(path.jo
 const helper = `${HELPER.reads} ${HELPER.safe} ${HELPER.needs}`;
 export const startText = () => read('HANDOVER.md').replaceAll('{{REPOSITORY}}', project()).replace('{{HELPER}}', () => helper).replace('{{SOURCES}}', told).replace('{{SAFETY}}', () => SAFETY.map(s => `- ${s}`).join('\n'));
 const at = (file, branch = 'main') => `https://raw.githubusercontent.com/${project()}/${branch}/setup/${file}`;
-const startAt = () => at('START.md');
 /** Without the answers: for a browser that cannot show the questions. Claude asks them then. */
-export const openLink = () => `https://claude.ai/code?prompt_url=${encodeURIComponent(startAt())}`;
+export const openLink = branch => `https://claude.ai/code?prompt_url=${encodeURIComponent(at('START.md', branch))}`;
 /** The first message. The page puts the answers in place of {{CHOICE}}. */
 export const message = branch => read('MESSAGE.md').trim().replace('{{START}}', at('START.md', branch)).replaceAll('{{REPOSITORY}}', project());
 /** The first message for the app on their computer. */
@@ -74,7 +73,7 @@ document.getElementById('guide').append(makeGuide(${data(guides({ reads: [] }, {
 /** The page with the questions, whole. */
 export function setupPage(branch) {
   const escaped = startText().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return read('page.html').replaceAll('{{OPEN}}', openLink()).replaceAll('{{PRIVACY}}', PRIVACY).replace(/\{\{PICTURE (\w+)\}\}/g, picture).replace('{{NAMES}}', () => SOURCES.map(s => `<span>${s.name}</span>`).join('')).replace('{{HELPER}}', () => `<p>${HELPER.reads}</p><p><b>${HELPER.safe}</b></p><p>${HELPER.needs}</p>`).replace('{{SOURCES}}', cards).replace('{{SAFETY}}', () => SAFETY.map(s => `<li>${s}</li>`).join('\n')).replace('{{TEXT}}', () => escaped).replace('{{DATA}}', () => forPage(branch)).replace('{{STEPS}}', () => ['../template/src/helper/guide.js', 'guides.mjs', 'steps.mjs'].map(inPage).join('\n')).replace('{{GUIDE_CSS}}', () => read('../template/src/helper/guide.css'));
+  return read('page.html').replaceAll('{{OPEN}}', openLink(branch)).replaceAll('{{PRIVACY}}', PRIVACY).replace(/\{\{PICTURE (\w+)\}\}/g, picture).replace('{{NAMES}}', () => SOURCES.map(s => `<span>${s.name}</span>`).join('')).replace('{{HELPER}}', () => `<p>${HELPER.reads}</p><p><b>${HELPER.safe}</b></p><p>${HELPER.needs}</p>`).replace('{{SOURCES}}', cards).replace('{{SAFETY}}', () => SAFETY.map(s => `<li>${s}</li>`).join('\n')).replace('{{TEXT}}', () => escaped).replace('{{DATA}}', () => forPage(branch)).replace('{{STEPS}}', () => ['../template/src/helper/guide.js', 'guides.mjs', 'steps.mjs'].map(inPage).join('\n')).replace('{{GUIDE_CSS}}', () => read('../template/src/helper/guide.css'));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

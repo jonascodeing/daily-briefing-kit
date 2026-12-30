@@ -58,11 +58,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--grey);color:var
 @media(max-width:760px){.t,.t.w{grid-column:1/-1;padding:28px 24px 0}.t.w{display:flex;padding-right:24px}.t.w>div:first-child{padding:0}.t.w>div:last-child:not(.src){padding-top:28px;align-self:auto}.three,.safe{grid-template-columns:minmax(0,1fr)}.ph{width:31%;bottom:-24px}.mac{padding:6px 6px 0;border-radius:12px 12px 0 0}.mac img{border-radius:6px 6px 0 0}.card{height:210px;margin-bottom:18px}.say{padding-right:0}.tiles{gap:16px}.show{padding-bottom:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}summary::after{transition:none}}
 {{GUIDE_CSS}}</style></head><body>
-<nav><div class="in"><b>Daily Briefing</b><a class="go s start" href="{{OPEN}}" target="_blank" rel="noopener">Set up</a></div></nav>
+<!-- "Set up" is a button and never a link: Claude opens every link of a page like this one in a new tab itself, whatever the page says. A press before the page is ready counts too. -->
+<script>document.addEventListener('click',e=>{if(e.target.closest('.start'))window.begin?window.begin():window.early=true})</script>
+<noscript><style>.start{display:none}</style></noscript>
+<nav><div class="in"><b>Daily Briefing</b><button type="button" class="go s start">Set up</button></div></nav>
 <header class="hero"><div class="in mid">
 <h1>Your whole day,<br>on one page.</h1>
 <p class="lead">Every morning, Claude reads what you choose and writes you a private briefing: what matters, what’s waiting on you, and what can wait.</p>
-<div class="acts"><a class="go start" href="{{OPEN}}" target="_blank" rel="noopener">Set up my briefing</a><a href="#reads">What it can read</a></div>
+<div class="acts"><button type="button" class="go start">Set up my briefing</button><noscript><a class="go" href="{{OPEN}}" target="_blank" rel="noopener">Set up my briefing</a></noscript><a href="#reads">What it can read</a></div>
 </div>
 <div class="show"><div class="mac"><img src="{{PICTURE computer}}" width="1800" height="1147" alt="A briefing on a computer: the most important thing in large type, the week below it, then what is waiting for an answer"></div><div class="ph"><img src="{{PICTURE phone}}" width="700" height="1436" alt="The same briefing on a phone"></div></div>
 </header>
@@ -107,7 +110,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--grey);color:var
 <p><b>It stopped halfway.</b> Find the conversation at <a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a> and write “carry on”.</p>
 <details id="more"><summary style="font-size:17px">See the instructions Claude gets</summary><pre id="text" tabindex="0">{{TEXT}}</pre></details></div></details>
 </div></div></section>
-<section class="grey mid end"><div class="in"><h2>Tomorrow morning, it’s there.</h2><div class="acts"><a class="go start" href="{{OPEN}}" target="_blank" rel="noopener">Set up my briefing</a></div><p class="need">Needs a paid Claude plan and a free GitHub account. The people and emails in the pictures are made up.</p></div></section>
+<section class="grey mid end"><div class="in"><h2>Tomorrow morning, it’s there.</h2><div class="acts"><button type="button" class="go start">Set up my briefing</button></div><p class="need">Needs a paid Claude plan and a free GitHub account. The people and emails in the pictures are made up.</p></div></section>
 <dialog id="flow" aria-labelledby="ask"><div class="top"><button type="button" id="back">Back</button><div class="bars" id="bars" role="img"><i></i><i></i><i></i></div><button type="button" id="shut">Close</button></div><div class="q" id="screen"></div></dialog>
 <script type="application/json" id="data">{{DATA}}</script>
 <script>{
@@ -174,8 +177,10 @@ return[...head(app?'Open the app. Then Claude sits beside you.':'Here’s all yo
 /* A second press of a double click must not land on the next screen. */
 const settle=()=>{screen.style.pointerEvents='none';setTimeout(()=>{screen.style.pointerEvents=''},350)};
 const show=n=>{clearTimeout(going);at=n=Math.min(2,Math.max(0,n));keep();settle();screen.replaceChildren(...[first,reads,mine][n]().filter(Boolean));$('back').style.visibility=n?'visible':'hidden';[...$('bars').children].forEach((b,i)=>b.classList.toggle('on',i<=n));$('bars').setAttribute('aria-label',n<2?`Question ${n+1} of 2`:'Your steps');flow.scrollTop=0;$('ask').focus({preventScroll:true})};
-if(flow.showModal){for(const a of document.querySelectorAll('.start'))a.addEventListener('click',e=>{e.preventDefault();document.body.style.overflow='hidden';flow.showModal();show(at)});
+if(flow.showModal){window.begin=()=>{if(flow.open)return;document.body.style.overflow='hidden';flow.showModal();show(at)};if(window.early)window.begin();
 flow.addEventListener('close',()=>{document.body.style.overflow=''});$('shut').onclick=()=>flow.close();$('back').onclick=()=>show(at-1)}
+/* An old browser cannot show the questions. There Claude asks them. */
+else for(const b of document.querySelectorAll('.start'))b.replaceWith(el('a',{className:b.className.replace(' start',''),href:'{{OPEN}}',target:'_blank',rel:'noopener',textContent:b.textContent}));
 const put=async(text,near=screen)=>{let good=true;try{await navigator.clipboard.writeText(text)}catch(e){const t=el('textarea',{value:text});t.style.cssText='position:fixed;opacity:0';near.append(t);t.select();try{good=document.execCommand('copy')}catch(e){good=false}t.remove()}return good};
 const copy=async(b,text)=>{const was=b.textContent,good=await put(text,b.parentElement);
 b.textContent=good?matchMedia('(pointer:fine)').matches&&A.computer?`Copied. Now click there and press ${A.computer==='mac'?'Command':'Ctrl'} and V.`:'Copied. Now paste it.':'That did not work. Try another browser.';setTimeout(()=>{b.textContent=was},4000)};
