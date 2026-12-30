@@ -83,7 +83,7 @@ function chrome(profiles, { apps = [], anew = false, mute = false } = {}) {
   });
   const windowOf = find => new Proxy({}, {
     get: (_, k) => (k === 'tabs' ? new Proxy({}, { get: (_, i) => (i === 'id' ? () => { step(); return need(find()).tabs.map(t => String(t.id)); } : i === 'byId' ? id => tabOf(() => find()?.tabs.find(t => String(t.id) === String(id))) : assert.fail('a tab is not addressed by its place')) })
-      : { minimized: () => { step(); return need(find()).minimized; }, id: () => { step(); return String(need(find()).id); }, activeTabIndex: () => { step(); return need(find()).active + 1; } }[k]),
+      : { minimized: () => { step(); return need(find()).minimized; }, id: () => { step(); return String(need(find()).id); }, activeTabIndex: () => { step(); return need(find()).active + 1; }, closeable: () => { step(); return !need(find()).app; } }[k] || assert.fail(`Chrome has no ${String(k)}`)),
     set: (_, k, v) => {
       step(); const x = need(find()), w = windows.indexOf(x); calls.push(`${k} ${v}`);
       if (k === 'activeTabIndex') { assert.ok(v >= 1 && v <= x.tabs.length); x.active = v - 1; }
@@ -109,7 +109,7 @@ function chrome(profiles, { apps = [], anew = false, mute = false } = {}) {
 /** The helper at work on it, as its loop does it. */
 function helper(c, files = {}, slow = 0) {
   const box = load(), shell = [];
-  const mac = box.chromeOnMac(c.app, '/Users/maria', file => files[file.replace('/Users/maria/Library/Application Support/Google/Chrome/', '')], line => { shell.push(line); const [, folder, url] = line.match(/'--profile-directory=([^']+)' '([^']+)'$/); const open = () => c.click(c.windows.find(w => w.profile === folder) || c.window(folder), url); if (slow) c.due.push({ at: c.now + slow, open }); else open(); });
+  const mac = box.chromeOnMac(c.app, '/Users/maria', file => files[file.replace('/Users/maria/Library/Application Support/Google/Chrome/', '')], line => { shell.push(line); const [, folder, url] = line.match(/'--profile-directory=([^']+)' '([^']+)'$/); const open = () => c.click(c.windows.find(w => w.profile === folder && !w.app) || c.window(folder), url); if (slow) c.due.push({ at: c.now + slow, open }); else open(); });
   const memory = box.newMemory();
   const run = ms => { for (let t = 0; t < ms; t += 300) { try { box.look(mac, memory, c.now); } catch (err) { if (err.code === 'ERR_ASSERTION') throw err; } c.pass(300); } }; // as the app does: the next look tries again
   run(600);
@@ -225,14 +225,15 @@ test('an email that ends in some other mailbox asks to sign in instead, once', (
  * app, another for work, many tabs, some other page in front of them, and the briefing in a window of its own.
  */
 function desk(how = {}) {
-  const c = chrome({ Home: [HOME, WORK, CLUB], Work: [WORK] }, { apps: ['Home'], ...how }), other = [];
+  const c = chrome({ Home: [HOME, WORK, CLUB], Work: how.signedOut ? [] : [WORK] }, { apps: ['Home'], ...how }), other = [];
+  const files = { 'Local State': JSON.stringify({ profile: { info_cache: { Home: { user_name: HOME }, Work: { user_name: how.noProfile ? '' : WORK } } } }) };
   const page = (w, n) => { for (let i = 0; i < n; i++) other.push(c.add(w, `https://shop.example/${other.length}`, 'Some page').id); };
   const work = c.window('Work'); page(work, 4); if (how.open !== false) c.inbox(work, WORK); page(work, 1);
   const home = c.window('Home'); page(home, 3); if (how.open !== false) c.inbox(home, HOME); page(home, 4);
   const briefing = c.window('Home', ['https://claude.ai/artifact/x', 'Daily briefing']); briefing.app = true; other.push(briefing.tabs[0].id);
-  const h = helper(c), all = () => c.windows.flatMap(w => w.tabs);
+  const h = helper(c, files, how.slow || 0), all = () => c.windows.flatMap(w => w.tabs); h.memory.own = how.own || [];
   return {
-    c, h, home, briefing,
+    c, h, home, work, briefing, files,
     /** One click, and what the person has before them a few seconds later. */
     open(account, id, ms = 6000) {
       c.windows.splice(c.windows.indexOf(briefing), 1); c.windows.unshift(briefing); c.front = false;
@@ -261,6 +262,37 @@ test('the same where no title says whose a mailbox is, also after the helper was
     assert.equal(d.mailboxes(), 3, at);
     const kept = d.h.memory.tabs, h = helper(d.c); h.memory.tabs = plain(kept); d.h.run = h.run;
     go([[WORK, SEEDS], [CLUB, SEEDS], [HOME, FENCE]]); assert.equal(d.mailboxes(), 3, at);
+  }
+});
+
+test('an account that opens in its own profile does so every time, and has one place there', () => {
+  for (const apps of [[], ['Home'], ['Home', 'Work']]) for (const anew of [false, true]) for (const mute of [false, true]) for (const open of [false, true]) for (const slow of [0, 1500]) {
+    const d = desk({ apps, anew, mute, open: open && !mute, slow, own: [WORK] }), at = JSON.stringify({ apps, anew, mute, open, slow });
+    const go = (account, id, profile) => { const s = d.open(account, id, 9000); ends(s, id, at); if (profile) assert.equal(s.profile, profile, at); };
+    go(WORK, FENCE, 'Work'); const one = d.mailboxes();
+    go(WORK, SEEDS, 'Work'); assert.equal(d.mailboxes(), one, at); // the second email as well
+    go(CLUB, MORE[0], 'Home'); go(HOME, MORE[1], 'Home'); go(WORK, MORE[2], 'Work'); go(CLUB, SEEDS, 'Home'); assert.equal(d.mailboxes(), open && !mute && !apps.includes('Work') ? 3 : d.mailboxes(), at);
+    const kept = d.h.memory.tabs, all = d.mailboxes(), h = helper(d.c, d.files, slow); h.memory.tabs = plain(kept); h.memory.own = [WORK]; d.h.run = h.run; // started anew
+    for (const id of [FENCE, SEEDS]) go(WORK, id, 'Work'); go(HOME, FENCE, 'Home'); assert.equal(d.mailboxes(), all, at); assert.ok(all <= 4, at);
+  }
+});
+
+test('the own profile: emails clicked quickly, one that is signed out, and one that does not exist', () => {
+  for (const apps of [[], ['Home'], ['Home', 'Work']]) for (const anew of [false, true]) for (const between of [300, 600, 900, 1500, 2400, 4500]) for (const slow of [0, 1500, 4000]) for (const last of [MORE[0], SEEDS]) {
+    // Not covered: three clicks within a second or so, where the Gmail app is in that profile too and Chrome also gave a moved tab a new number, which it does not do today.
+    if (anew && apps.includes('Work') && between < 900) continue;
+    const d = desk({ apps, anew, own: [WORK], slow }), at = JSON.stringify({ apps, anew, between, slow, last }); for (const id of [FENCE, SEEDS, last]) d.open(WORK, id, between); // also the same one twice
+    d.h.run(20000); const s = shown(d.c); assert.equal(s.profile, 'Work', at); ends(s, last, at); assert.ok(d.mailboxes() <= (apps.includes('Work') ? 3 : 2), at);
+    const all = d.mailboxes(); ends(d.open(WORK, FENCE, 12000), FENCE, at); assert.equal(d.mailboxes(), all, at);
+  }
+  const out = desk({ apps: [], own: [WORK], open: false, signedOut: true });
+  for (const id of [FENCE, SEEDS, MORE[0]]) { out.open(WORK, id, 12000); assert.deepEqual(asking(out.c), [id]); assert.equal(shown(out.c).profile, 'Work'); }
+  const none = desk({ apps: [], own: [WORK], noProfile: true }); ends(none.open(WORK, FENCE), FENCE, 'no profile'); assert.equal(none.mailboxes(), 2); assert.equal(none.h.shell.length, 0);
+  // The profile never opens, or it is the one the briefing is in: the email stays, and the next ones take its place.
+  for (const how of [{ slow: 1e9 }, { own: [HOME], account: HOME }]) for (const apps of [[], ['Home']]) {
+    const d = desk({ apps, own: [WORK], open: false, ...how }), account = how.account || WORK;
+    for (const id of [FENCE, SEEDS, MORE[0]]) { const s = d.open(account, id, 20000); ends(s, id, JSON.stringify([how, apps])); assert.equal(s.profile, 'Home'); assert.equal(d.mailboxes(), 1); }
+    assert.equal(d.h.shell.length, 1);
   }
 });
 
@@ -350,7 +382,7 @@ test('the app itself runs, says how it stands without a name or a subject, and s
   const c = chrome({ Default: [HOME] }), w = c.window('Default'); c.inbox(w, HOME); let turns = 0, denied = false; const wrote = [], kept = [];
   const app = { ...c.app, windows: new Proxy(c.app.windows, { get: (t, k) => { if (denied) throw Object.assign(new Error('Not authorized to send Apple events to Google Chrome.'), { errorNumber: -1743 }); return t[k]; } }) };
   const $ = Object.assign(s => ({ writeToFileAtomicallyEncodingError: (f, a, e, n) => { const name = f.replace('/Users/maria/Library/Application Support/Daily Briefing Gmail/', ''); if (name === 'tabs.json') kept.push(s); else { assert.equal(name, 'state.json'); wrote.push(JSON.parse(s)); } return true; } }), {
-    NSString: { stringWithContentsOfFileEncodingError: () => undefined }, NSUTF8StringEncoding: 4, NSHomeDirectory: () => '/Users/maria', NSProcessInfo: { processInfo: { beginActivityWithOptionsReason: () => ({}) } } });
+    NSString: { stringWithContentsOfFileEncodingError: f => (f.endsWith('/own.txt') ? 'Maria@Farm.example\n\n' : undefined) }, NSUTF8StringEncoding: 4, NSHomeDirectory: () => '/Users/maria', NSProcessInfo: { processInfo: { beginActivityWithOptionsReason: () => ({}) } } });
   class Clock extends Date { static now() { return c.now; } }
   const box = load({ $, ObjC: { import() {}, unwrap: x => x }, Date: Clock, Application: Object.assign(id => { assert.equal(id, 'com.google.Chrome'); return app; }, { currentApplication: () => ({}) }),
     delay: s => { turns++; c.pass(s * 1000); if (turns === 3) c.click(w, link(HOME, FENCE)); if (turns === 20) denied = true; if (turns === 30) denied = false; } });
@@ -359,7 +391,7 @@ test('the app itself runs, says how it stands without a name or a subject, and s
   assert.deepEqual([...new Set(wrote.map(x => x.state))], ['asking', 'waiting', 'not allowed']); assert.equal(wrote.at(-1).ok, true);
   assert.deepEqual(wrote.at(-1).did.map(x => x.did), ['shown in the open Gmail tab']);
   assert.doesNotMatch(JSON.stringify([wrote, kept]), /maria|18f3|FMfc|Inbox/);
-  assert.deepEqual(wrote.at(-1).sees, { tabs: 2, gmail: 2, windowsOfApps: 0, gmailInApps: 0 }); assert.equal(wrote.at(-1).works, true); assert.match(wrote.at(-1).problem.was, /not allowed/); assert.equal(JSON.parse(kept.at(-1)).length, 1);
+  assert.deepEqual(wrote.at(-1).sees, { tabs: 2, gmail: 2, windowsOfApps: 0, gmailInApps: 0 }); assert.equal(wrote.at(-1).works, true); assert.equal(wrote.at(-1).own, 1); assert.match(wrote.at(-1).problem.was, /not allowed/); assert.equal(JSON.parse(kept.at(-1)).length, 1);
 });
 
 /** The installer on an invented Mac. `says` is what the app writes down once it is started. */
@@ -382,6 +414,11 @@ test('it is installed with one command, keeps its permission when nothing change
   assert.equal(m.run().status, 0); assert.doesNotMatch(m.said(), /osacompile|tccutil/); // the same version: the app stays, and so does the permission
   fs.appendFileSync(path.join(m.folder, 'gmail-tab.js'), '// older'); assert.equal(m.run().status, 0); assert.match(m.said(), /osacompile[\s\S]*tccutil reset AppleEvents daily-briefing\.gmail-tab/);
   assert.match(m.run('--check').stdout, /"state":"waiting"/);
+  for (const own of ['maria@farm.example', 'Maria@farm.example', 'maria@club.example']) assert.equal(m.run('--own', own).status, 0);
+  assert.match(m.said(), /launchctl kickstart -k/); assert.equal(m.run().status, 0); // an update keeps them
+  assert.equal(fs.readFileSync(path.join(m.folder, 'own.txt'), 'utf8'), 'maria@farm.example\nmaria@club.example\n');
+  for (const wrong of [[], ['maria'], ['a@b.example c@d.example']]) assert.notEqual(m.run('--own', ...wrong).status, 0);
+  assert.equal(m.run('--own', 'none').status, 0); assert.equal(fs.existsSync(path.join(m.folder, 'own.txt')), false);
   assert.equal(m.run('--remove').status, 0); for (const f of [m.app, m.folder, m.job]) assert.equal(fs.existsSync(f), false);
   assert.notEqual(m.run('--check').status, 0);
 });

@@ -13,6 +13,9 @@
  * It closes only a tab that was opened just now, or a window that an earlier email opened. With
  * Command held down, a click opens a tab of its own as usual.
  *
+ * An account can be signed in to two profiles: its own, and the one the briefing is in. For the accounts that
+ * `gmail-tab.sh --own` names, an email always opens in the account's own profile, with its calendar and files.
+ *
  * Written in Apple's JavaScript for Automation: no URL, no setTimeout, no modules.
  */
 var CHROME = 'com.google.Chrome', EVERY = 0.3; // seconds between two looks
@@ -21,6 +24,7 @@ var FRESH = 30000;    // for so long a new tab can still turn out to be an email
 var SETTLE = 4000;    // so long a page may be on its way through Google's sign-in
 var LOADED = 3000;    // so long an email stands in Gmail before it counts as open, where the title does not say whose it is
 var STUBBORN = 10000; // so long a tab that did not close is closed again
+var OPENS = 15000;    // so long another profile may take to open
 var AGAIN = 60000;    // so long an email handed to another profile may take to arrive there
 var SHIFT = 1800000;  // then it ends and macOS starts it anew, so that it never grows
 
@@ -86,12 +90,88 @@ function lastUse(memory, id) { for (var i = memory.tabs.length - 1; i >= 0; i--)
 /** Whether a Gmail tab belongs to an account: yes, no, or null where nothing says it. */
 function belongs(memory, tab, email) {
   var says = ownerIn(tab.title) || gmail(tab.url).email, use = lastUse(memory, tab.id);
-  return says ? says === email : use >= 0 ? memory.tabs[use][1] === mark(email) : null;
+  return says ? says === email : use >= 0 ? memory.tabs[use][1].replace('-home', '') === mark(email) : null;
+}
+
+// ── accounts whose emails open in their own profile ──────────────────────────
+
+function atHome(memory, email) { return Boolean(email) && memory.own.indexOf(email) >= 0; }
+
+/** A tab that is known to be in the account's own profile. Chrome does not say which profile a tab is in, so it is written down on arrival. */
+function rememberHome(memory, id, email) {
+  memory.tabs = memory.tabs.filter(function (x) { return x[0] !== id; }).concat([[id, mark(email) + '-home']]).slice(-40);
+}
+function isHome(memory, tab, email) {
+  var use = lastUse(memory, tab.id), says = ownerIn(tab.title);
+  return use >= 0 && memory.tabs[use][1] === mark(email) + '-home' && (!says || says === email);
+}
+
+/** What becomes of an email of such an account. Says so if it moved something; null: go on as usual. */
+function decideHome(mac, memory, tab, tabs, others, email, now, done) {
+  var mine = memory.fresh[tab.id], handed = memory.handed;
+  if (!mine.arrived && handed && handed.home && handed.tab && handed.email === email) {
+    // That profile is just opening for an email before this one. It gets this one instead, and is not asked twice.
+    var first = tabs.filter(function (t) { return t.id === handed.tab; })[0];
+    handed.tab = tab.id;
+    if (!first && tab.app) { delete memory.fresh[tab.id]; return true; } // the first one only moved to a window of the Gmail app
+    handed.next = mine.link.mail;
+    if (first) away(mac, memory, first.id, now);
+    return done('waits for its own profile, which is just opening');
+  }
+  var target = tabs.filter(function (t) {
+    if (t.id === tab.id || t.app || t.incognito || memory.closing[t.id] || !(gmail(t.url) || atSignIn(t.url))) return false;
+    if (memory.fresh[t.id] && Number(t.id) > Number(tab.id)) return false;
+    return isHome(memory, t, email) || Boolean(mine.arrived && t.window === tab.window && gmail(t.url) && belongs(memory, t, email)); // one window is one profile
+  }).sort(function (a, b) { return lastUse(memory, b.id) - lastUse(memory, a.id); })[0];
+  if (target && !mine.arrived && handed && handed.home && handed.late && handed.email === email && now - handed.late <= SETTLE &&
+      (mine.link.mail === (handed.next || handed.mail) || !/^[0-9a-f]{10,20}$/i.test(mine.link.mail))) {
+    handed.late = 0; // its email has been passed on already, and a later one may be showing by now
+    away(mac, memory, tab.id, now, target.id);
+    return true;
+  }
+  if (target) {
+    mac.show(target.id, gmail(target.url) ? gmail(target.url).base + '#all/' + mine.link.mail : chooser(email, mine.link.mail));
+    if (memory.fresh[target.id]) memory.fresh[target.id].link = mine.link;
+    rememberHome(memory, target.id, email);
+    away(mac, memory, tab.id, now, target.id);
+    return done('shown in the open Gmail tab of its own profile');
+  }
+  if (mine.arrived) {
+    var here = gmail(tab.url), owner = here ? ownerIn(tab.title) : '';
+    mine.open = here && (!owner || owner === email) ? mine.open || now : 0;
+    if (owner !== email && !(mine.open && now - mine.open >= LOADED)) return null; // it may still ask to sign in
+    // Where Gmail is installed as an app in that profile, its window from the email before goes.
+    var before = others.filter(function (t) { return t.app && isHome(memory, t, email); });
+    rememberHome(memory, tab.id, email);
+    if (!tab.app) mac.raise(tab.id);
+    before.forEach(function (t) { away(mac, memory, t.id, now); });
+    return done('opened in its own profile');
+  }
+  var folder = mac.profileOf(email);
+  if (!folder) return null;
+  hand(mac, memory, tab, tabs, folder, email, now, true);
+  return done('sent to its own profile');
+}
+
+/** If that profile does not open, the email stays where it is, and so does this account until the helper starts anew. */
+function giveUp(memory, now) {
+  var handed = memory.handed;
+  if (!handed || !handed.home || !handed.tab || now - handed.at < OPENS) return;
+  memory.own = memory.own.filter(function (email) { return email !== handed.email; });
+  remember(memory, handed.tab, handed.email); handed.tab = '';
+  memory.did.push({ at: now, did: 'its own profile did not open, so it stays' });
+}
+
+/** Opens an email in another profile. The tab it was clicked into stays until the email has arrived there. */
+function hand(mac, memory, tab, tabs, folder, email, now, home) {
+  var mail = memory.fresh[tab.id].link.mail;
+  memory.handed = { mail: mail, email: email, tab: tab.id, at: now, home: home, near: tabs.filter(function (t) { return t.window === tab.window; }).map(function (t) { return t.id; }) };
+  mac.openIn(folder, chooser(email, mail));
 }
 
 // ── what to do ───────────────────────────────────────────────────────────────
 
-function newMemory() { return { seen: null, wasClosed: false, quiet: 0, fresh: {}, closing: {}, handed: null, tabs: [], did: [], sees: null, works: null, problem: null }; }
+function newMemory() { return { seen: null, wasClosed: false, quiet: 0, fresh: {}, closing: {}, handed: null, own: [], tabs: [], did: [], sees: null, works: null, problem: null }; }
 
 /** What it sees, in numbers only: whoever installs it can tell from that whether it understands this Chrome. */
 function count(tabs) {
@@ -112,6 +192,7 @@ function look(mac, memory, now) {
   });
   if (first) { var all = mac.tabs(), one = Object.keys(here)[0]; if (all) memory.sees = count(all); if (one) memory.works = mac.reach(one); }
   finish(mac, memory, here, now);
+  giveUp(memory, now);
   Object.keys(fresh).forEach(function (id) {
     if (now - fresh[id].since > FRESH) delete fresh[id];
     else fresh[id].gone = here[id] ? 0 : fresh[id].gone || now;
@@ -163,18 +244,26 @@ function meet(mac, memory, tab, tabs, now) {
   if (!link || mine.link) return false; // still empty, or a page on the way there
   // Opened behind the page, with Command, is a tab that was wanted. A window that is just opening can look like that for a moment.
   if (!tab.active) { mine.behind = (mine.behind || 0) + 1; if (mine.behind > 3) delete fresh[tab.id]; return false; }
-  // Chrome may have closed the tab it began in and opened another. Then that one said whose it is.
-  if (!link.email) Object.keys(fresh).forEach(function (id) {
+  // Chrome may have closed the tab it began in and opened another. Then what is known of that one counts for this one.
+  var long = !/^[0-9a-f]{10,20}$/i.test(link.mail);
+  Object.keys(fresh).forEach(function (id) {
     var it = fresh[id];
-    if (!it.gone || !it.link || !it.link.email || now - it.gone > SETTLE || (/^[0-9a-f]{10,20}$/i.test(link.mail) && link.mail !== it.link.mail)) return;
+    if (!it.gone || !it.link || !it.link.email || now - it.gone > SETTLE || (link.email && link.email !== it.link.email) || (!long && link.mail !== it.link.mail)) return;
     link = { mail: it.link.mail, email: it.link.email, number: link.number }; mine.arrived = it.arrived; delete fresh[id];
   });
   mine.link = link;
-  if (!handed || !handed.tab || handed.tab === tab.id || handed.mail !== link.mail || now - handed.at > AGAIN) return false;
+  if (mine.arrived || !handed || !handed.tab || handed.tab === tab.id || now - handed.at > AGAIN) return false;
+  if (handed.mail !== link.mail && !(long && (!link.email || link.email === handed.email))) return false;
+  if (tabs.some(function (t) { return t.window === tab.window && handed.near.indexOf(t.id) >= 0; })) return false; // the same email, clicked once more
+  if (tab.app && !tabs.some(function (t) { return t.id === handed.tab; })) return false; // the first tab, moved to a window of the Gmail app
   // It has arrived in the profile it was handed to, so the first one can go.
   var before = handed.tab;
   mine.arrived = true; handed.tab = '';
+  mine.link = { mail: handed.next || handed.mail, email: handed.email, number: link.number };
+  if (handed.home) rememberHome(memory, tab.id, handed.email);
+  if (handed.next && handed.next !== handed.mail) mac.show(tab.id, chooser(handed.email, handed.next)); // another email was clicked in the meantime
   if (tabs.some(function (t) { return t.id === before; })) away(mac, memory, before, now);
+  else handed.late = now; // on its way to a window of the Gmail app: it goes when it gets there
   return true;
 }
 
@@ -191,9 +280,17 @@ function decide(mac, memory, tab, tabs, now) {
     return t.id !== tab.id && !t.incognito && !memory.closing[t.id] && gmail(t.url) && !(theirs && Number(t.id) > Number(tab.id)); // of two new ones the later email counts
   });
 
+  // Some accounts always open in their own profile.
+  var whose = email || others.filter(function (t) { return Boolean(mine.link.number) && t.window === tab.window && gmail(t.url).number === mine.link.number; }).map(function (t) { return ownerIn(t.title); })[0] || '';
+  if (atHome(memory, whose)) {
+    var moved = decideHome(mac, memory, tab, tabs, others, whose, now, done);
+    if (moved) return moved;
+    if (mine.arrived && !atSignIn(tab.url)) return; // it is still loading
+  }
+
   // The Gmail tab of this account, best the one that an email was shown in last.
   var target = others.filter(function (t) {
-    if (t.app) return false;
+    if (t.app || (mine.arrived && atHome(memory, whose))) return false; // on its way in its own profile: a tab elsewhere is not wanted
     var is = email ? belongs(memory, t, email) : null;
     if (is !== null) return is;
     return !mine.link.email && Boolean(mine.link.number) && t.window === tab.window && gmail(t.url).number === mine.link.number; // numbers count within one profile
@@ -238,8 +335,7 @@ function decide(mac, memory, tab, tabs, now) {
     if (!atSignIn(tab.url)) mac.show(tab.id, chooser(email, mine.link.mail)); // some other mailbox is of no use
     return done(mine.arrived ? 'the profile that has this account asks to sign in' : 'no profile has this account, so it asks to sign in');
   }
-  memory.handed = { mail: mine.link.mail, tab: tab.id, at: now };
-  mac.openIn(folder, chooser(email, mine.link.mail));
+  hand(mac, memory, tab, tabs, folder, email, now, false);
   return done('opened in the profile that has this account');
 }
 
@@ -292,12 +388,15 @@ function chromeOnMac(chrome, home, read, shell) {
     reach: function (id) { return on(id, function (window, tab) { tab.url(); }); },
     close: function (id) { return on(id, function (window, tab) { tab.close(); }); },
     raise: function (id) {
+      var app = false;
       on(id, function (window, tab, place) {
+        try { app = window.closeable() === false && window.tabs.id().length === 1; } catch (e) { app = false; }
+        if (app) return; // nothing outside can bring it forward, and asking Chrome would put one of its other windows in front
         if (window.activeTabIndex() !== place) window.activeTabIndex = place;
         if (window.minimized()) window.minimized = false;
         window.index = 1;
       });
-      chrome.activate();
+      if (!app) chrome.activate();
     },
     show: function (id, address) {
       if (!on(id, function (window, tab) { if (tab.url() !== address) tab.url = address; })) throw new Error('that tab is gone');
@@ -317,7 +416,7 @@ function chromeOnMac(chrome, home, read, shell) {
 /** What is written down for gmail-tab.sh: how it stands, and the last things it did. No names, no subjects. */
 function report(memory, state, now) {
   var time = function (x) { var y = JSON.parse(JSON.stringify(x)); y.at = new Date(x.at).toISOString(); return y; };
-  return JSON.stringify({ ok: state === 'waiting' || state === 'closed', state: state, at: new Date(now).toISOString(), sees: memory.sees, works: memory.works, problem: memory.problem && time(memory.problem), did: memory.did.slice(-20).map(time) });
+  return JSON.stringify({ ok: state === 'waiting' || state === 'closed', state: state, at: new Date(now).toISOString(), sees: memory.sees, own: memory.own.length, works: memory.works, problem: memory.problem && time(memory.problem), did: memory.did.slice(-20).map(time) });
 }
 
 /** Why Chrome did not answer. macOS says -1743 when the person has not allowed it. */
@@ -335,6 +434,7 @@ function run() {
   var memory = newMemory(), began = Date.now(), told = '', wrote = 0;
   try { memory.did = JSON.parse(text(file)).did.map(function (x) { x.at = Date.parse(x.at); return x; }); } catch (e) { /* the first time */ }
   try { memory.tabs = JSON.parse(text(folder + 'tabs.json')).filter(function (x) { return x.length === 2; }); } catch (e) { /* the first time */ }
+  memory.own = String(text(folder + 'own.txt') || '').split('\n').map(same).filter(Boolean);
   var kept = JSON.stringify(memory.tabs);
   var tell = function (state) {
     var now = Date.now(), sum = state + memory.did.length + (memory.problem ? memory.problem.at : ''), tabs = JSON.stringify(memory.tabs);

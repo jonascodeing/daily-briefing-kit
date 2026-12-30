@@ -71,7 +71,9 @@ Apple. It asks Chrome through Apple's scripting which tabs there are, in every p
 the same account and closes the new one. Where an account is not signed in, one sign-in page takes every further email.
 Where Gmail is installed as an app, Chrome (since 139) moves the email into a window of that app, which nothing outside can
 bring to the front: then the new window stays and the one from the email before is closed. It works best with that turned
-off, in the settings Chrome has for that app: "Opening supported links", "Open in Chrome browser". macOS asks once whether it may control Chrome. Nobody gets it by itself: no step of the
+off, in the settings Chrome has for that app: "Opening supported links", "Open in Chrome browser". An account that is signed in
+to two profiles can be told to open in its own one every time: `gmail-tab.sh --own <address>`. An update keeps that.
+macOS asks once whether it may control Chrome. Nobody gets it by itself: no step of the
 setup and no update installs it. `setup/gmail-tab.test.mjs` tries it with an invented Chrome, so try a change on a real Mac too.
 
 ## Several accounts, and Microsoft

@@ -4,6 +4,8 @@
 # in whichever Chrome profile that is. For a Mac with Google Chrome.
 #
 #   bash gmail-tab.sh             installs it, or a newer version. gmail-tab.js must lie beside it.
+#   bash gmail-tab.sh --own ana@example.org    emails of this account always open in its own Chrome profile, even where
+#                                 another profile is signed in to it too. Again for another account. --own none: for none
 #   bash gmail-tab.sh --check     says how it stands and what it did last
 #   bash gmail-tab.sh --remove    takes everything away again
 #
@@ -37,6 +39,16 @@ case "${1:-}" in
     tccutil reset AppleEvents "$LABEL" >/dev/null 2>&1
     rm -f "$JOB"; rm -rf "$APP" "$FOLDER"
     say "Done. The helper is gone. Emails open in a new tab again."; exit 0 ;;
+  --own)
+    [ -d "$APP" ] || stop "The helper is not installed."
+    case "${2:-}" in
+      none) rm -f "$FOLDER/own.txt"; SAID="Emails open wherever the account is open again." ;;
+      *[[:space:]]*) stop "One address at a time." ;;
+      ?*@?*.?*) grep -qixF -- "$2" "$FOLDER/own.txt" 2>/dev/null || printf '%s\n' "$2" >> "$FOLDER/own.txt"; SAID="Emails of this account now open in its own Chrome profile." ;;
+      *) stop "Which account? For example: --own ana@example.org" ;;
+    esac
+    launchctl kickstart -k "$MACHINE/$LABEL" >/dev/null 2>&1 || stop "It is noted, but the helper did not start anew. Log out and in again."
+    say "$SAID"; exit 0 ;;
   --check)
     [ -d "$APP" ] || stop "The helper is not installed."
     launchctl print "$MACHINE/$LABEL" 2>/dev/null | grep -E '^[[:space:]]*(state|pid|last exit code) =' || say "The job is not loaded."
@@ -87,7 +99,7 @@ for _ in 1 2 3 4 5; do launchctl bootstrap "$MACHINE" "$JOB" 2>/dev/null && brea
 launchctl print "$MACHINE/$LABEL" >/dev/null 2>&1 || stop "The helper is in place, but macOS did not start it. Log out and in again, then run this with --check."
 
 say "Installed. If the Mac asks whether \"Briefing Gmail Tab\" may control Google Chrome, press Allow (or OK)."
-for _ in $(seq "${BRIEFING_WAIT:-120}"); do
+for _ in $(seq "${BRIEFING_WAIT:-240}"); do
   case "$(state)" in waiting) say "It works: the helper sees Chrome and waits for an email to be clicked."; exit 0 ;; "not allowed") break ;; esac
   sleep 1
 done
