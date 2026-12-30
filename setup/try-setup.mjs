@@ -59,18 +59,25 @@ async function questions({ browser, url, find, seed }) {
   for (let i = 0; i < 9; i += 3) await Promise.all([lane(i), lane(i + 1), lane(i + 2)]);
 
   // Straight through on each computer: what Claude is told must be what was chosen.
-  for (const [platform, computer] of [['MacIntel', 'Mac'], ['Win32', 'Windows']]) {
-    const where = `the setup on ${computer}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce' }), page = await ctx.newPage();
+  for (const [platform, computer, plan, training] of [['MacIntel', 'Mac', 'Personal', true], ['Win32', 'Windows', 'Personal', false], ['MacIntel', 'Mac', 'Business', null]]) {
+    const where = `the setup on ${computer}, ${plan}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce' }), page = await ctx.newPage();
     page.setDefaultTimeout(5000);
     await page.addInitScript(p => { Object.defineProperty(navigator, 'platform', { get: () => p }); Object.defineProperty(navigator, 'userAgentData', { get: () => undefined }); }, platform);
     try {
       await page.goto(url); await page.locator('.start').first().click(); await page.waitForTimeout(400);
-      await page.locator('.opt', { hasText: 'Personal' }).click(); await page.getByText('What may it read?').waitFor(); await page.waitForTimeout(400);
+      await page.locator('.opt', { hasText: plan }).first().click(); await page.getByText('What may it read?').waitFor(); await page.waitForTimeout(400);
       if (await page.locator('.item .all input:checked').count()) find(where, 'something is on that nobody chose');
-      await page.locator('.item .all', { hasText: 'Google' }).click(); await page.locator('.next').click(); await page.waitForTimeout(400);
+      await page.locator('.item .all', { hasText: 'Google' }).click();
+      const quiet = page.locator('.guard input');
+      if (await quiet.count() !== (training === null ? 0 : 1)) find(where, 'the switch about AI training belongs to a personal plan, and only there');
+      if (training === false) await quiet.click();
+      if (training === true && !await quiet.isChecked()) find(where, 'chats are not kept out of AI training from the start');
+      await page.locator('.next').click(); await page.waitForTimeout(400);
+      if (await page.locator('.mine summary', { hasText: 'out of AI training' }).count() !== (training ? 1 : 0)) find(where, 'the step about AI training does not fit the switch');
       await page.locator('.mine summary', { hasText: 'Open Claude and press send' }).click();
       const told = decodeURIComponent((await page.locator('#open').getAttribute('href')).split('prompt=')[1]);
       for (const words of [`My computer: ${computer}`, 'Google accounts: 1', '(mail)', '(calendar)', '(drive)', 'My time zone: ']) if (!told.includes(words)) find(where, `the message for Claude does not say "${words}"`);
+      if (told.includes('- Training: ') !== !!training) find(where, 'the message for Claude says something else about AI training');
       if (/\{\{|undefined/.test(told)) find(where, 'the message for Claude has a blank in it');
     } catch (e) { find(where, e.message); }
     await ctx.close();

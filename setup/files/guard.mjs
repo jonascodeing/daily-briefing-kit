@@ -28,7 +28,9 @@ try {
   chosen = Array.isArray(sources) ? sources : ['mail', 'calendar']; // a copy from before there was a choice
 } catch { /* then nothing is chosen */ }
 const [, server, name] = tool.match(/^mcp__(.+?)__(.+)$/) || [];
-// Claude's own tools: the page, the scheduled task and this session.
+// Claude's own tools: the page, the scheduled task and this session. Which accounts are read is for
+// NAME alone to say on the page, so no session writes there.
+if (/^db_(?!get|list|query|usage|whoami|profiles|rules_get)/.test(name || '') && /choices(?:[\\/.]|%2f)+accounts/i.test(JSON.stringify(input))) refuse('which accounts are read is set by NAME on the page, and never here.');
 if (!/^(claude-|ccd_)/.test(server || '')) {
   if (MICROSOFT.test(server || '')) {
     const wants = name === 'read_resource' ? opens(String(input.uri || input.url || '')) : Object.hasOwn(MICROSOFT_READS, name) ? MICROSOFT_READS[name] : '';

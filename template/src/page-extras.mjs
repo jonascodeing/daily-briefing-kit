@@ -2,13 +2,13 @@
  * The parts of the page around the briefing: the buttons for one bucket, the sorted mail (#mail), the
  * calendar (#calendar), the introduction and settings (#start), feedback (#feedback), and at the foot
  * who makes it, with a way to support that. What they do in the browser is in page/choices.js, mail.js, filter.js, cal-live.js,
- * calendar.js, start.js and talk.js.
+ * calendar.js, accounts.js, start.js and talk.js.
  */
 import { GROUPS } from './billers.mjs';
 import { gmailThreadUrl, openAs } from './home-account.mjs';
 import { maker } from './maker.mjs';
-import { accountOf, chose, mailboxes, reads, version } from './person.mjs';
-import { KINDS, SAFETY, SOURCES } from './sources.mjs';
+import { accountOf, accounts, chose, mailboxes, person, reads, sources, version } from './person.mjs';
+import { KINDS, SAFETY, SOURCES, includes } from './sources.mjs';
 import { lines, noted } from './trouble.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -46,7 +46,7 @@ export const bucketFilter = () => `<div id="filter-box" class="for-mail" hidden>
 export const mailSide = () => `<section class="group for-mail" id="mail-box"><div class="group-top"><h2>New mail, <span class="mail-count">0</span></h2></div>
       <p class="small" id="mail-hint">Sorted into your buckets. Press one to see its mail.</p>
       <ul id="mail-side"></ul>
-      <div class="set"><button type="button" class="kit-btn open-mail">Open all mail</button><button type="button" class="link-btn open-start" data-at="buckets">Change the buckets</button></div></section>`;
+      <div class="set"><button type="button" class="kit-btn open-mail">Open all mail</button><button type="button" class="link-btn open-start" data-at="buckets">Change the buckets</button><button type="button" class="link-btn open-start" data-at="accounts">Add an account</button></div></section>`;
 
 export const mailPage = () => `
 <div class="view" id="mail-page" data-view="mail" hidden>
@@ -191,7 +191,7 @@ export const calendarPage = () => `
 
 export const startPage = () => `
 <dialog id="start-page" aria-labelledby="start-page-title">
-  ${top('start-page', 'Settings', `<div class="pick" role="group" aria-label="Which part">${[['read', 'How it works'], ['reads', 'What it reads'], ['names', 'Names'], ['buckets', 'Buckets'], ['matters', 'What matters'], ['calendar', 'Calendar'], ['help', 'Help']].filter(([id]) => ({ names: reads('texts'), buckets: reads('mail'), calendar: reads('calendar') })[id] ?? true).map(([id, t], i) => `<button type="button" data-step-tab="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`)}
+  ${top('start-page', 'Settings', `<div class="pick" role="group" aria-label="Which part">${[['read', 'How it works'], ['accounts', 'Accounts'], ['reads', 'What it reads'], ['names', 'Names'], ['buckets', 'Buckets'], ['matters', 'What matters'], ['calendar', 'Calendar'], ['help', 'Help']].filter(([id]) => ({ names: reads('texts'), buckets: reads('mail'), calendar: reads('calendar') })[id] ?? true).map(([id, t], i) => `<button type="button" data-step-tab="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`)}
   <div class="wrap task-body start-body">
     <div data-step-body="read">
       <h3>Hello {{NAME}}. This page is written for you.</h3>
@@ -210,12 +210,20 @@ export const startPage = () => `
       <p>What you tick and add is the same on your phone and your computer, and your next briefing goes by it.</p>
       <p><b>By itself it only reads.</b> Where it suggests words for a reply, you copy them and send them yourself. It sends nothing and changes nothing.${chose('calendar') ? ' Your calendar changes only when you press Save or Delete in it yourself.' : ''} The page is private: it is in your own Claude account.</p>
     </div>
+    <div data-step-body="accounts" hidden>
+      <h3>Your accounts</h3>
+      <p>Your briefing reads these. You can add another Gmail, Outlook, calendar or Drive at any time, and take one away.</p>
+      <p class="kept-here" id="account-here" hidden>This page cannot pass anything on to your briefing yet. See “Help” first, and then add the account.</p>
+      <ul id="account-list"></ul>
+      <button type="button" class="kit-btn" id="account-new">Add an account</button>
+      <p class="small">Taking one away here stops your briefing from reading it. To take it out of Claude as well, <a class="link" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">open Claude’s connections</a>.</p>
+    </div>
     <div data-step-body="reads" hidden>
       <h3>You choose what it reads</h3>
       <p>What is switched off, your briefing does not read.</p>
       <ul class="reads">${SOURCES.map(s => `<li${chose(s.id) ? ' class="on"' : ''}><h4>${s.name} <span>${chose(s.id) ? 'On' : 'Off'}</span></h4><p>${s.reads}</p><p>${s.use}</p><p><b>${s.safe}</b></p>${s.needs ? `<p class="small">${s.needs}</p>` : ''}</li>`).join('')}</ul>
       <ul class="reads"><li id="bills-switch"><h4>Bills and subscriptions <span>Off</span></h4><p>${reads('mail') ? 'Bills and receipts in your email: about a year of them once, and then the new ones.' : 'Only what you type in or photograph yourself.'}</p><p>A page that shows what you pay, when it is due, and the way to each account page.</p><p><b>It pays nothing, cancels nothing and signs in nowhere.</b></p><p><button type="button" class="check" id="bills-turn">Turn it on</button></p><p class="small" id="bills-turn-says" role="status"></p></li></ul>
-      <p>To switch one of the others on or off, open claude.ai/code, choose “daily-briefing” and write, for example: “${chose('drive') ? 'Stop reading my Google Drive' : 'Read my Google Drive too'}.” Claude does the rest and says what to press.</p>
+      <p>Mail, calendars and files you switch on and off under <button type="button" class="link-btn" data-step-to="accounts">Accounts</button>, for each account. For your texts, open claude.ai/code, choose “daily-briefing” and write: “${chose('texts') ? 'Stop reading my texts' : 'Read my texts too'}.” Claude does the rest and says what to press.</p>
       <h3>How it is kept safe</h3>
       <ul class="safety">${SAFETY.map(s => `<li>${s}</li>`).join('')}</ul>
     </div>
@@ -266,6 +274,24 @@ ${chose('calendar') ? `      <h3>The same events on your phone and computer</h3>
     <p class="saved" id="start-saved" role="status"></p>
     <button type="button" class="big-btn" id="start-next"></button>
   </div>
+</dialog>
+<dialog id="account-sheet" class="sheet" aria-labelledby="account-name">
+  <h2 id="account-name" tabindex="-1"></h2>
+  <form id="account-form" novalidate>
+    <label class="big" id="account-address-part"><span>Its email address</span><input type="email" id="account-address" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="name@example.com"></label>
+    <div id="account-kinds" hidden><p id="account-kind-ask"><b>Where do you open its mail?</b></p><div class="pick" role="group" aria-labelledby="account-kind-ask"><button type="button" data-account-kind="google" aria-pressed="false">In Gmail</button><button type="button" data-account-kind="microsoft" aria-pressed="false">In Outlook</button></div></div>
+    <fieldset id="account-ticks" hidden><legend>What may your briefing read there?</legend><div id="account-tick-list"></div><p class="small" id="account-also" role="status" hidden></p><p class="small" id="account-safe"></p></fieldset>
+    <label class="big" id="account-label-part" hidden><span>Its name on this page</span><input type="text" id="account-label" maxlength="24" autocomplete="off"></label>
+    <div class="sheet-do"><p class="saved" id="account-says" role="alert"></p><button type="submit" class="kit-btn" id="account-next">Next</button><button type="button" class="plain" data-account-close>Cancel</button></div>
+  </form>
+  <div id="account-press" hidden>
+    <p id="account-press-why"></p>
+    <h3 id="account-press-one">1. Let Claude in</h3>
+    <div id="account-press-first"></div>
+    <section id="account-press-second" hidden><h3>2. Let the morning run use it</h3><p id="account-press-two-why"></p><div id="account-press-guide"></div></section>
+    <details id="account-no"><summary>I don’t see “Add another account”</summary><p>Then your Claude plan holds one account of each kind, as most business plans do. It works another way. Copy this line, <a class="link" href="https://claude.ai/code" target="_blank" rel="noopener">open Claude</a>, choose “daily-briefing” and paste it:</p><p id="account-words"></p><p><button type="button" class="check" id="account-copy">Copy this</button></p></details>
+    <div class="sheet-do"><button type="button" class="kit-btn" id="account-done">I’ve done it</button><button type="button" class="plain" id="account-later">Later</button></div>
+  </div>
 </dialog>`;
 
 export const talkPage = () => `
@@ -285,7 +311,7 @@ export const talkPage = () => `
 /** At the foot of the page: who makes this, and under it the button to support that. */
 export const madeBy = () => (maker.name || maker.support ? `<section class="made-by">${maker.name ? `<p class="small">This briefing is made by</p><p class="signed">${esc(maker.name)}</p>` : '<p>Does this make your mornings easier?</p>'}${maker.support ? `<a class="kit-btn" id="donate" href="${esc(maker.support)}" target="_blank" rel="noopener">Donate</a><p class="small">Only if you want to. A little goes a long way.</p>` : ''}</section>` : '');
 
-export const footerButtons = () => '<p class="foot"><button type="button" class="link-btn open-start" data-at="read">How it works</button><button type="button" class="link-btn open-talk" data-at="problem">Report a problem</button><button type="button" class="link-btn open-talk" data-at="idea">Feedback</button></p>';
+export const footerButtons = () => '<p class="foot"><button type="button" class="link-btn open-start" data-at="read">How it works</button><button type="button" class="link-btn open-start" data-at="accounts">Add an account</button><button type="button" class="link-btn open-talk" data-at="problem">Report a problem</button><button type="button" class="link-btn open-talk" data-at="idea">Feedback</button></p>';
 
 /** The calendar as the run knew it: what is shown until the page has the real one. */
 function calendarFacts({ sections }, week, me) {
@@ -300,6 +326,9 @@ function calendarFacts({ sections }, week, me) {
     week: week.map(d => ({ date: d.date, name: d.name, title: d.title, entries: d.entries.map(({ account, ...e }) => small(e)) }))
   };
 }
+
+/** What can be read in an account of Google's or Microsoft's, in the words of sources.mjs. */
+const whatFor = () => Object.fromEntries([['google', 'Google'], ['microsoft', 'Microsoft']].map(([kind, from]) => [kind, Object.fromEntries(SOURCES.filter(s => s.from === from).map(s => [s.what, { name: s.name, reads: s.reads }]))]));
 
 /** What the page's own code needs, as data. "<" is written so that no mail can end the script. */
 export function pageData(briefing, personal, week = [], older = []) {
@@ -318,6 +347,7 @@ export function pageData(briefing, personal, week = [], older = []) {
     older, // mail that a story or a task is about and that is not in the list: name, thread, sender, bucket
     calendar: calendarFacts(briefing, week, personal), since: briefing.since || 0, choices: briefing.choices || { buckets: { list: mail.buckets } },
     thread: gmailThreadUrl(personal, 'THREAD'), compose: openAs(personal, 'https://mail.google.com/mail/?view=cm&fs=1').replace(/^https:\/\/accounts\..*$/, 'https://mail.google.com/mail/?view=cm&fs=1'),
+    accounts: { ...(briefing.reading || { list: accounts.map((a, i) => ({ ...a, main: !i })), asked: person.asked || [], refused: {}, failed: false }), texts: includes(sources, 'texts'), what: whatFor() },
     version, maker, trouble: lines(), people: (briefing.sections.texters || []).map(({ h, ...p }) => p)
   };
   return `<script type="application/json" id="briefing-data">${JSON.stringify(data).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ')}</script>`;

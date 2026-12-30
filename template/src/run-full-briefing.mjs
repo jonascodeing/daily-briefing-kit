@@ -16,7 +16,7 @@ import { loadDriveFiles } from './drive-files.mjs';
 import { loadImessageExport, LAGGING_AFTER_HOURS } from './imessage-store.mjs';
 import { eventsIn, filesIn, loadBoxes, mailIn } from './mailboxes.mjs';
 import { aboutSenders, listed as texterList, nameTexts, namesMissing, renameTasks, sayNames } from './names.mjs';
-import { mailboxes, reads, sources } from './person.mjs';
+import { accounts as theirs, mailboxes, person, reads, sources } from './person.mjs';
 import { isSetAside, carryForwardTasks, answeredInAnotherChat, applyReplyCompletions, retainTasks, dedupeTasks, extractReplyObservations, conversationIndex } from './tasks.mjs';
 import { messageHome, threadLinks, threadFiles } from './home-account.mjs';
 import { attachedTo, bestLinks, linksInEvent, linksInText } from './links.mjs';
@@ -32,6 +32,8 @@ import { scheduleFor } from './run-kind.mjs';
 import { buildUpdate } from './update-digest.mjs';
 import { SORT_FILE, readChoices, sortMail, sortText, wishesText } from './buckets.mjs';
 import { applyTicks, loadTicks, readTicks } from './ticks.mjs';
+import { ASKED_FILE } from './accounts-asked.mjs';
+import { REACHED_FILE } from './save-connector-results.mjs';
 import { BILLS_FILE, EVIDENCE as BILLS_EVIDENCE, LOOK_BACK_DIR, billLines, billsForPage, billsText, findBills, rememberBills, startBills } from './bills.mjs';
 import { keepRecord, readUpTo } from './done.mjs';
 import { isNew, projectLines, startProjects } from './projects.mjs';
@@ -988,6 +990,19 @@ const generatedAt = now.toISOString();
 const lastSuccessfulBuildAt = assistantState.recentRuns?.find(r => r.success)?.completedAt ||
   assistantState.recentRuns?.slice(-1)[0]?.completedAt || generatedAt;
 
+/** Every account with what is read there, and of which of it something came this time (save-connector-results.mjs). */
+function readingNow() {
+  const file = (f, otherwise) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return otherwise; } };
+  const came = file(REACHED_FILE, null), said = file(ASKED_FILE, {});
+  return {
+    list: theirs.map((a, i) => ({
+      email: a.email.toLowerCase(), label: a.label || '', kind: a.kind, through: a.through, main: !i, reads: a.reads, shared: (person.calendars || []).some(c => c.toLowerCase() === a.email.toLowerCase()),
+      ...(a.through === 'helper' ? { sentAt: boxes.find(b => b.email === a.email)?.sentAt || '' } : Array.isArray(came) && { got: a.reads.filter(k => came.includes(`${k}:${a.email}`)) })
+    })),
+    asked: person.asked || [], refused: said.refused || {}, failed: Boolean(said.failed)
+  };
+}
+
 const briefing = {
   metadata: {
     generatedAt,
@@ -1063,6 +1078,8 @@ const briefing = {
   },
   // What the page was told so far, for as long as its own store has not answered.
   choices: { ...choices.docs, names: { map: Object.fromEntries(Object.entries(names).filter(([, e]) => e.you).map(([k, e]) => [k, e.you])) }, buckets: { list: mail.buckets } },
+  // For the list of accounts in the settings: what came from each, and what was asked for there.
+  reading: readingNow(),
   // What counts as new on the mail page: since the briefing before this one.
   since: updating ? Date.parse(assistantState.lastBrief.fullAt) - 86400000 : Math.min(lastBriefAt || now, now - 20 * 3600000)
 };

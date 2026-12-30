@@ -9,7 +9,8 @@
  * --for is what their update.mjs calls: it practises with invented mail and, if that
  * works, writes the new version of what an update may replace. Copies already in use
  * depend on that form, so keep it working. --change corrects a detail in a copy that is in
- * use. It keeps the memory's key and the page, and renews the files no update replaces.
+ * use. It keeps the memory's key and the page, and renews the files no update replaces. It only
+ * writes them into the folder: change.mjs also puts them in place, and is what help.md names now.
  *
  * "sources" is what they chose to have read: any of the ids in template/src/sources.mjs.
  * Nothing is read that is not named, so a new copy must name it.
@@ -25,6 +26,7 @@
  *       a Google account that is connected in Claude beside the main one
  *   {"email":"maria@outlook.com","kind":"microsoft"}
  *       the Microsoft account, if there is a Google one too. What is read there follows from "sources"
+ * "asked" is what was done of the accounts asked for on the page (template/src/accounts-asked.mjs).
  * With "reads":[] only the address counts as theirs, for an account of which just the calendar is
  * shared with the main one: its id then stands in "calendars".
  *
@@ -217,7 +219,7 @@ export function copyFor(target, input, release, old = {}) {
     taken.push(name);
     return a.kind === 'microsoft' ? { email: a.email, label: name, kind: 'microsoft' } : { email: a.email, label: name, through: a.through || 'connection', reads: a.reads ?? ['mail'] };
   });
-  write('person.json', `${JSON.stringify({ name: p.name, otherNames: p.otherNames, email: p.email, label, accounts, timezone: p.timezone, pronouns: p.pronouns, calendars: p.calendars, sources: IDS.filter(s => p.sources.includes(s)), memoryKey: old.memoryKey || crypto.randomBytes(32).toString('base64url'), page: old.page || { slug: '', url: '' }, updates: old.updates || { from, ...(p.first === true && { first: true }) } }, null, 2)}\n`);
+  write('person.json', `${JSON.stringify({ name: p.name, otherNames: p.otherNames, email: p.email, label, accounts, timezone: p.timezone, pronouns: p.pronouns, calendars: p.calendars, sources: IDS.filter(s => p.sources.includes(s)), memoryKey: old.memoryKey || crypto.randomBytes(32).toString('base64url'), page: old.page || { slug: '', url: '' }, updates: old.updates || { from, ...(p.first === true && { first: true }) }, ...(p.asked?.length && { asked: p.asked }) }, null, 2)}\n`);
 }
 
 /** Correct details in a copy that is in use. */
@@ -229,7 +231,9 @@ export function changeFor(target, changes, release) {
     // What belonged to something they do not want read any more goes with it.
     if (next.sources && !changes.calendars && !next.sources.includes('calendar')) next.calendars = [];
     if (next.sources && next.accounts && !changes.accounts) next.accounts = next.accounts.filter(a => a.kind !== 'microsoft' || (microsoft(next.sources) && google(next.sources))).map(a => (a.reads ? { ...a, reads: a.reads.filter(r => next.sources.includes(r)) } : a));
-    copyFor(tmp, next, release, old);
+    const { page } = next;
+    if (changes.page && (!/^[\w-]+$/.test(page?.slug || '') || !/^https:\/\/claude\.ai\/[^\s"'`<>]+$/.test(page?.url || ''))) throw new Error('"page" must look like {"slug":"…","url":"https://claude.ai/…"}');
+    copyFor(tmp, next, release, { ...old, page: page && { slug: page.slug, url: page.url } });
     for (const f of fs.readdirSync(tmp)) {
       fs.rmSync(path.join(target, f), { recursive: true, force: true });
       fs.cpSync(path.join(tmp, f), path.join(target, f), { recursive: true });
@@ -238,7 +242,7 @@ export function changeFor(target, changes, release) {
 }
 
 /** Their details: as they stand in the command, or in a file, where an apostrophe does no harm. */
-const details = given => JSON.parse(given.trim().startsWith('{') ? given : fs.readFileSync(given, 'utf8'));
+export const details = given => JSON.parse(given.trim().startsWith('{') ? given : fs.readFileSync(given, 'utf8'));
 
 async function main(args) {
   if (args[0] === '--for' && args.length === 3) {

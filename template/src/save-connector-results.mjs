@@ -27,6 +27,7 @@ const MAIL = process.env.CONNECTOR_MESSAGES_FILE || '/tmp/connector-personal';
 const CALENDAR = process.env.CONNECTOR_EVENTS_FILE || '/tmp/connector-calendar';
 const DRIVE = process.env.CONNECTOR_DRIVE_FILE || '/tmp/connector-drive';
 const FOLDER = { mail: MAIL, calendar: CALENDAR, drive: DRIVE, bills: LOOK_BACK_DIR };
+export const REACHED_FILE = '/tmp/connector-choices/reached.json';
 const HOURS = 2;
 const CHOICE = { mail: 'mail', calendar: 'calendar', drive: 'drive' }; // of what comes from Google
 const isMicrosoft = server => /microsoft|office_?365|\bm365|outlook/i.test(server);
@@ -112,19 +113,27 @@ export function ownerOf(thread, theirs) {
 }
 const mostOf = votes => [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
 
-function main() {
+/** What the tools returned in this session, oldest first, from its own record. */
+function thisSession() {
   const recordOf = dir => path.join(os.homedir(), '.claude/projects', dir.replace(/[^A-Za-z0-9]/g, '-'));
   let started = process.cwd();
   while (!fs.existsSync(recordOf(started)) && started !== path.dirname(started)) started = path.dirname(started);
   const root = recordOf(started);
   const since = Date.now() - HOURS * 3600000;
-  if (process.argv.includes('--fresh')) for (const d of Object.values(FOLDER)) fs.rmSync(d, { recursive: true, force: true });
-  for (const d of Object.values(FOLDER)) fs.mkdirSync(d, { recursive: true });
   let files = [];
   try {
     files = fs.readdirSync(root, { recursive: true }).filter(f => f.endsWith('.jsonl')).map(f => path.join(root, f)).filter(f => fs.statSync(f).mtimeMs > since);
-  } catch { /* reported below */ }
+  } catch { /* then nothing was returned, and that is said */ }
   const readFile = f => { try { return path.resolve(f).startsWith(root) ? fs.readFileSync(f, 'utf8') : ''; } catch { return ''; } };
+  return files.flatMap(f => resultsIn(fs.readFileSync(f, 'utf8'), readFile)).filter(x => x.at > since).sort((a, b) => a.at - b.at);
+}
+const isChoices = r => r.store?.collection === 'choices' && (!person.page?.slug || String(r.store.slug).includes(person.page.slug));
+/** What the page's store held when this session last asked for it: see choicesIn. */
+export const choicesNow = () => thisSession().filter(isChoices).reduce((had, r) => choicesIn(r.text) || had, null);
+
+function main() {
+  if (process.argv.includes('--fresh')) for (const d of Object.values(FOLDER)) fs.rmSync(d, { recursive: true, force: true });
+  for (const d of Object.values(FOLDER)) fs.mkdirSync(d, { recursive: true });
   const saved = { mail: 0, calendar: 0, drive: 0, bills: 0 }, from = new Map(), unknown = {};
   const came = (what, email) => { saved[what]++; from.set(`${what}:${email}`, (from.get(`${what}:${email}`) || 0) + 1); };
   const write = (what, name, data) => fs.writeFileSync(path.join(FOLDER[what], `${name}.json`), typeof data === 'string' ? data : JSON.stringify(data));
@@ -132,7 +141,7 @@ function main() {
   // Google accounts that are read through the connection. With one, everything is from there.
   const theirs = accounts.filter(a => a.kind === 'google' && a.through === 'connection'), several = theirs.length > 1;
   let choices = null;
-  const results = files.flatMap(f => resultsIn(fs.readFileSync(f, 'utf8'), readFile)).filter(x => x.at > since).sort((a, b) => a.at - b.at);
+  const results = thisSession();
 
   // A conversation opened in full goes where the search that named it went.
   const old = new Set(), usual = new Set(), idsIn = text => [...String(text).matchAll(/"(?:id|threadId|uri|conversationId)"\s*:\s*"([^"]+)"/g)].map(x => x[1]);
@@ -142,7 +151,7 @@ function main() {
   const ways = new Map(), mail = [];
   for (const r of results) {
     if (r.store) {
-      if (r.store.collection === 'choices' && (!person.page?.slug || String(r.store.slug).includes(person.page.slug))) choices = choicesIn(r.text) || choices;
+      if (isChoices(r)) choices = choicesIn(r.text) || choices;
       continue;
     }
     if (isMicrosoft(r.server || '')) {
@@ -157,8 +166,15 @@ function main() {
     const what = classify(r.text, r.id, r.drive);
     if (!what || !chose(CHOICE[what.dir])) continue; // what was not chosen is not used, however it got here
     const to = what.dir === 'mail' && forBills(r) ? 'bills' : what.dir;
-    if (!several || what.dir === 'calendar') { write(to, what.name, what.data || r.text); came(to, theirs[0].email); continue; }
     const said = askedFor(r, theirs);
+    if (what.dir === 'calendar') {
+      // The calendar of a further account is there to look at. What is shared with the main account is not one of these.
+      const event = JSON.parse(r.text), own = theirs.slice(1).filter(a => a.reads.includes('calendar')).find(a => a === said || [r.input?.calendarId, event.summary].some(x => String(x || '').toLowerCase() === a.email.toLowerCase()));
+      write('calendar', own ? `${what.name}-${theirs.indexOf(own)}` : what.name, own ? { ...event, summary: own.label, calendarId: own.email, readOnly: true } : r.text);
+      came('calendar', (own || theirs[0]).email);
+      continue;
+    }
+    if (!several) { write(to, what.name, what.data || r.text); came(to, theirs[0].email); continue; }
     if (what.dir === 'drive') { const a = said || theirs[0]; write('drive', what.name, { ...what.data, account: a.email }); came('drive', a.email); continue; }
     // Not every tool says which mailbox it looked in. What came the same way belongs together.
     const way = JSON.stringify([r.server, Object.entries(r.input || {}).filter(([k]) => /account|mailbox|user|profile|as$/i.test(k))]), data = JSON.parse(r.text);
@@ -181,6 +197,9 @@ function main() {
     }
   }
   console.log(`Saved ${saved.mail} mail and ${saved.calendar} calendar results${reads('drive') ? `, and ${saved.drive} lists of files` : ''}${saved.bills ? `, and ${saved.bills} of older mail for the bills` : ''}`);
+  // Which account something came from, for the list of accounts on the page.
+  fs.mkdirSync(path.dirname(REACHED_FILE), { recursive: true });
+  fs.writeFileSync(REACHED_FILE, JSON.stringify([...from.keys()]));
   if (choices) {
     fs.mkdirSync(path.dirname(CHOICES_FILE), { recursive: true });
     fs.writeFileSync(CHOICES_FILE, JSON.stringify(choices));

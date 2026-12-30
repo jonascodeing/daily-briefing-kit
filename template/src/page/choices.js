@@ -3,7 +3,7 @@
 // store answers, what the last briefing knew is shown.
 (function () {
   'use strict';
-  var NAMES = ['buckets', 'moves', 'wishes', 'page', 'names', 'bills'], LOCAL = 'briefing.choices.v1';
+  var NAMES = ['buckets', 'moves', 'wishes', 'page', 'names', 'bills', 'accounts'], LOCAL = 'briefing.choices.v1';
   var copy = function (x) { return JSON.parse(JSON.stringify(x || {})); };
   var given = JSON.parse(document.getElementById('briefing-data').textContent);
   var docs = copy(given.choices), known = copy(given.choices), listeners = [], db = null, queue = Promise.resolve();

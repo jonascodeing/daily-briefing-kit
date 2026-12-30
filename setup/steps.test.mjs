@@ -54,6 +54,20 @@ test('Windows: the same steps, no texts, and the keys of that computer', () => {
   assert.ok(inShort(a, names).startsWith('Windows · Personal') && startText().includes('"My computer" says what I sit at'));
 });
 
+test('no AI training: a step of their own with a personal plan, and never a claim that it is done', () => {
+  const a = { computer: 'mac', plan: 'personal', google: 1, microsoft: 0, reads: ['mail'], noTraining: true, zone: 'America/New_York' }, title = 'Keep your chats out of AI training';
+  assert.deepEqual(told(a), [WAY[0], WAY[1], WAY[2], title, WAY[3]]);
+  assert.deepEqual(told({ ...a, fresh: true })[0], 'Get Claude');
+  const step = steps(a, names).find(s => s.title === title);
+  assert.deepEqual(step.links, [['Open the privacy settings', 'https://claude.ai/settings/data-privacy-controls']]);
+  assert.match(choice(a, names), /^- Training: Anthropic may not train its AI on my chats\. I switch that off myself/m);
+  assert.match(choice(a, names), /^- My time zone: America\/New_York$/m);
+  for (const b of [{ ...a, noTraining: false }, { ...a, noTraining: undefined }, { ...a, plan: 'business' }]) { assert.ok(!told(b).includes(title)); assert.doesNotMatch(choice(b, names), /Training/); }
+  const pressed = guides(a, names).training.flatMap(s => s.body).filter(b => b.t === 'switch');
+  assert.deepEqual(pressed.map(b => [!!b.on, !!b.off]), [[true, true], [false, false]], 'the picture shows it going off');
+  assert.match(startText(), /\*\*Training\.\*\*[\s\S]*never say that it is off/);
+});
+
 /** What guide.js can draw, and a place for the pointer where something is to be pressed. */
 const drawn = scenes => { for (const s of scenes) {
   assert.ok(s.say && s.body.length && (s.say.split('**').length % 2), s.say);
@@ -64,11 +78,11 @@ const drawn = scenes => { for (const s of scenes) {
 
 test('any answers give steps that fit, in order, and a message that says the same', () => {
   let n = 0;
-  for (const computer of ['mac', 'windows']) for (const plan of ['personal', 'business']) for (const google of [0, 1, 2, 9]) for (const microsoft of [0, 1]) {
+  for (const computer of ['mac', 'windows']) for (const plan of ['personal', 'business']) for (const google of [0, 1, 2, 9]) for (const microsoft of [0, 1]) for (const noTraining of [true, false]) {
     const can = offered({ computer, google, microsoft });
     assert.equal(can.includes('mail'), google > 0); assert.equal(can.includes('outlook'), microsoft > 0); assert.equal(can.includes('texts'), computer === 'mac');
     for (let bits = 1; bits < 2 ** can.length; bits++) {
-      const a = { computer, plan, google, microsoft, reads: can.filter((_, i) => bits & 2 ** i) }, list = steps(a, names);
+      const a = { computer, plan, google, microsoft, noTraining, reads: can.filter((_, i) => bits & 2 ** i) }, list = steps(a, names);
       assert.equal(list.filter(s => s.open).length, 1);
       assert.ok(list.findIndex(s => s.open) < (list.findIndex(s => s.later) + 1 || 99));
       assert.doesNotMatch(JSON.stringify(list), /undefined|null|\b(?:no|one) accounts|  /);
@@ -83,7 +97,7 @@ test('any answers give steps that fit, in order, and a message that says the sam
 });
 
 test('the message fits in a link, and the instructions know its first line', () => {
-  const a = { computer: 'mac', plan: 'business', google: 9, microsoft: 1, reads: IDS, mail: Array.from({ length: 9 }, (_, i) => `someone.with.a.long.name${i}@company.example`) }, first = 'What I have chosen on the setup page';
+  const a = { computer: 'mac', plan: 'personal', noTraining: true, google: 9, microsoft: 1, reads: IDS, mail: Array.from({ length: 9 }, (_, i) => `someone.with.a.long.name${i}@company.example`) }, first = 'What I have chosen on the setup page';
   const text = message().replace('{{CHOICE}}', choice(a, names));
   assert.doesNotMatch(text, /\{\{/);
   assert.ok(`https://claude.ai/code?prompt=${encodeURIComponent(text)}`.length < 6000);

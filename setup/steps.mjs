@@ -4,7 +4,8 @@
  * from outside.
  *
  * answers: { computer: 'mac' | 'windows' (anything that is not a Mac), plan: 'personal' | 'business', fresh: no Claude yet, google: 0–9, mail: their Google addresses,
- *            microsoft: 0 | 1, reads: ids of sources.mjs, zone: like America/Chicago, from the browser }
+ *            microsoft: 0 | 1, reads: ids of sources.mjs, zone: like America/Chicago, from the browser,
+ *            noTraining: they want Anthropic not to train on their chats. Only a personal plan has that switch }
  * names:   { id: name }
  */
 const GOOGLE = ['mail', 'calendar', 'drive'], MICROSOFT = ['outlook', 'outlookcal', 'onedrive'];
@@ -17,13 +18,21 @@ export const COMPUTERS = { mac: 'Mac', windows: 'Windows' };
 /** What can be chosen with this computer and these accounts. Only a Mac has the texts of a phone where a helper can read them. */
 export const offered = ({ google, microsoft, computer }) => [...(google ? GOOGLE : []), ...(microsoft ? MICROSOFT : []), ...(computer === 'windows' ? [] : ['texts'])];
 
+/**
+ * Whether they get the step for the switch about training. Nobody but they can press it or see how it stands: no page, and
+ * no Claude. On a business plan Anthropic does not train on chats by default, and its members have no such switch.
+ * https://privacy.claude.com/en/articles/12109829 and https://code.claude.com/docs/en/data-usage say so.
+ */
+export const untrained = ({ plan, noTraining }) => plan !== 'business' && noTraining === true;
+export const PRIVACY = 'https://claude.ai/settings/data-privacy-controls';
+
 /** The answers, for Claude. setup/HANDOVER.md, Step 2, looks for the first line. */
 export const choice = (answers, names) => `What I have chosen on the setup page:
 ${COMPUTERS[answers.computer] ? `- My computer: ${COMPUTERS[answers.computer]}\n` : ''}- My Claude plan: ${answers.plan === 'business' ? 'business (Team or Enterprise)' : 'personal (Pro or Max)'}
 - Google accounts: ${answers.google}${answers.mail?.length ? `, the one I use most first: ${answers.mail.join(', ')}${answers.mail.length < answers.google ? `. ${answers.google - answers.mail.length} not written down yet` : ''}` : ''}
 - Microsoft accounts: ${answers.microsoft}
 - It may read: ${answers.reads.map(id => `${names[id]} (${id})`).join(', ')}
-- Everything else stays off.${answers.zone ? `\n- My time zone: ${answers.zone}` : ''}`;
+- Everything else stays off.${untrained(answers) ? '\n- Training: Anthropic may not train its AI on my chats. I switch that off myself in Claude’s settings.' : ''}${answers.zone ? `\n- My time zone: ${answers.zone}` : ''}`;
 
 /** In one line, for the person. */
 export const inShort = (answers, names) => [
@@ -56,6 +65,7 @@ export function steps(answers, names) {
     : `The account you use most first, then the other${others > 1 ? 's' : ' one'}.`);
   if (business) connect.push('A button is missing? Then step 1 isn’t done yet.');
   if (fromGoogle.length || fromMicrosoft.length) all.push({ title: `Connect ${fromGoogle.length ? fromMicrosoft.length ? 'Google and Microsoft' : 'Google' : 'Microsoft'}`, guide: 'connect', words: connect, links: [['Open Claude’s connections', 'https://claude.ai/customize/connectors']] });
+  if (untrained(answers)) all.push({ title: 'Keep your chats out of AI training', guide: 'training', words: ['One switch in Claude’s settings, and only you can press it. It counts for all your chats and for your briefing.'], links: [['Open the privacy settings', PRIVACY]] });
   all.push({ title: 'Open Claude and press send', guide: 'start', words: ['Your message is already written, with everything you chose. From here Claude does the work.'], open: true });
   const helper = google > 1 && work.length > 0 && business, share = google > 1 && fromGoogle.includes('calendar');
   if (helper) all.push({ later: true, title: `Connect your other ${others > 1 ? `${many(others)} accounts` : 'account'}`, words: [`Claude makes you a page of your own for this. It has moving pictures like these, one account at a time.${share ? ' Your other calendars are part of it.' : ''} Do it on a computer.`] });

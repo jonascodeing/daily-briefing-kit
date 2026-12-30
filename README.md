@@ -48,6 +48,9 @@ true: whoever changes what is read changes them in the same step.
 - **Kept in three places:** the lock (`setup/files/guard.mjs`) refuses the tools, `save-connector-results.mjs`
   passes over results that were not chosen, and `chosen.mjs` drops what is remembered from a source that was switched off.
 - **An update never switches anything on.** A new source starts as off for everyone, and only its owner turns it on.
+- **AI training.** Whether Anthropic may train on someone's chats is a switch in their own Claude settings, on a personal plan. No page and
+  no Claude can press it or see it. So the setup page only asks, on from the start, and gives them a step for it (`untrained` in
+  `setup/steps.mjs`). Nothing here may ever say that it is off. The sources are linked there: look at them again if Anthropic changes it.
 - **Texts** come from `setup/mac/`: `install.sh` sets up a small app on the person's Mac, `texts.py` sends the last
   two days once an hour, scrambled, to the branch `texts` of their own private repository. An update of the kit does not reach
   the Mac: a new version there needs the line from "Text messages" in `prompts/help.md` once more.
@@ -126,6 +129,23 @@ press for it. The runs stay locked to reading. There is no connector for Apple C
 account is added to the iPhone or Mac instead, as the page's Settings explain. `setup/practice-calendar.mjs`
 is an invented calendar for the scan and for demos, and `setup/try-calendar.mjs` uses it as a person would.
 
+## When someone wants something changed
+
+Most of it they change on their page. For the rest, such as the time zone, their name or their texts, they say it at
+claude.ai/code, and their Claude follows "Change a detail" in `template/prompts/help.md`. `setup/change.mjs` says what would be
+different (`look`) and puts it on `main` of their own repository (`save`). They press nothing on GitHub: what they say in that
+conversation is the yes. What goes there is made from their details and this kit and never taken from the session's folder, so nothing else can come along with it.
+The scheduled runs never change what was chosen, but for one thing.
+
+**Accounts** are added, changed and taken away on the page (Settings, Accounts; `template/src/page/accounts.js`). The page shows the
+presses that only the person can do, in claude.ai's connections, and keeps what they want as `choices/accounts`. The next daily run reads that
+before anything else and has the same `change.mjs save` put it on `main` (`template/src/accounts-asked.mjs`); an update only takes over what
+is to be read no longer. The lock refuses every session that tries to write to `choices/accounts`. If `main` does not take it, nothing changes, the page
+says so and it is tried again. `setup/asked.test.mjs` has the hard cases.
+
+A copy from before this has a stricter `CLAUDE.md`, which an update may not
+overrule: there it takes the button on GitHub once more. `setup/change.test.mjs` has the hard cases.
+
 ## When something goes wrong
 
 1. A script that crashes notes where and what kind of error, never what it was reading
@@ -152,7 +172,7 @@ If an update fails its practice run or this repository cannot be reached, a copy
 version it has. If one fails in a real run, that copy goes back by itself.
 
 Copies in use depend on `setup/release.json` (`version`, `commit`, `changes`, `files`, `trial`),
-on `node setup/new-person.mjs` with `--for` and `--change`, on `src/run-kind.mjs` with the two
+on `node setup/new-person.mjs` with `--for` and `--change`, on `setup/change.mjs`, on `src/run-kind.mjs` with the two
 prompts it leads to, on `sources` and `accounts` in `person.json`, `setup/mac/` at the version it was installed from, on `prompts/help.md`, what `src/helper/script.js` sends and reads in `person.json`, `src/check.mjs`, `src/buckets.mjs` with `--start` and `src/save-memory.mjs`, on
 the result line of `update.mjs`, and on the documents in each page's store, `log-` ones included. Keep those working, and keep this repository's name and address.
 
