@@ -176,6 +176,30 @@ page that opens:
 bash ~/Library/Application\ Support/Daily\ Briefing/install.sh --remove
 ```
 
+## Opening emails in the Gmail tab that is open
+
+A page cannot do that: each email opens a new tab. On a Mac with Google Chrome a small helper can, in whichever Chrome profile the account is. There
+is none for Windows, a phone, Safari or Outlook: say so before anyone starts. It is optional, and {{NAME}} puts it on the Mac themselves: on the page, **Settings**,
+**Opening emails**, opened in Chrome on that Mac, has the steps and the line to copy. If they do not see it there, fill this in and give it as one line in a
+block of its own, for **Terminal**. COMMIT is the `commit` in `kit.json`:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/{{KIT}}/COMMIT/setup/mac/gmail-tab.sh)" gmail {{KIT}} COMMIT
+```
+
+The Mac asks once whether "Briefing Gmail Tab" may control Google Chrome. They press **Allow**, or **OK**. An update of the briefing does not reach the helper:
+for a newer one they use the line on the page again, and the Mac asks again. Read `setup/mac/gmail-tab.sh` and `setup/mac/gmail-tab.js` in the kit if they ask what it does.
+These lines are for Terminal on that Mac too:
+
+| What they say | The line |
+| --- | --- |
+| An account opens in the wrong Chrome profile. It is signed in to two of them and should open in its own | `bash ~/Library/Application\ Support/Daily\ Briefing\ Gmail/gmail-tab.sh --own THAT@ADDRESS`, once for each such account. With `--own none` it is as before |
+| It does not work, or not every time | The line that installs it, once more. If that does not help, the same with `--check` in place of `--own …`: they paste what it says. It holds no name, address or subject. `state` "not allowed": System Settings, **Privacy & Security**, **Automation**, "Briefing Gmail Tab", and switch on **Google Chrome** |
+| Emails open in small windows of their own | Gmail is installed as an app on that Mac. The line that installs it says at the end which switch in Chrome to press |
+| They do not want it any more | The same with `--remove` |
+
+If it still goes wrong: see "Report a problem", with what they saw and what `--check` said.
+
 ## Buckets, and "sort my mail again"
 
 {{NAME}} makes and changes the buckets on the page, under **Settings**. The page keeps them in its own

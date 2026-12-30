@@ -7,7 +7,7 @@
 import { GROUPS } from './billers.mjs';
 import { gmailThreadUrl, openAs } from './home-account.mjs';
 import { maker } from './maker.mjs';
-import { accountOf, accounts, chose, mailboxes, person, reads, sources, version } from './person.mjs';
+import { accountOf, accounts, chose, commit, mailboxes, person, reads, sources, version } from './person.mjs';
 import { KINDS, SAFETY, SOURCES, includes } from './sources.mjs';
 import { lines, noted } from './trouble.mjs';
 
@@ -189,9 +189,36 @@ export const calendarPage = () => `
   <div class="sheet-do"><button type="submit" class="kit-btn" id="event-save">Save</button><button type="button" class="plain" id="event-close">Cancel</button><button type="button" class="link-btn" id="event-delete">Delete</button></div>
 </form></dialog>`;
 
+/** Opening emails in the Gmail tab that is open needs a helper on the Mac: setup/mac/gmail-tab.sh in the kit, at the version in use. page/start.js offers it on a Mac with Chrome only. */
+const gmails = mailboxes.filter(a => a.kind === 'google');
+const tabLine = gmails.length && /^[0-9a-f]{40}$/.test(commit) ? `bash -c "$(curl -fsSL https://raw.githubusercontent.com/${maker.kit}/${commit}/setup/mac/gmail-tab.sh)" gmail ${maker.kit} ${commit}` : '';
+const copyLine = (line, says) => `<button type="button" class="link-btn kit-copy" data-copy="${esc(line)}">${says}</button>`;
+const gmailTab = () => (!tabLine ? '' : `    <div data-step-body="gmail" hidden>
+      <h3>Emails in the Gmail tab you already have open</h3>
+      <p>An email you press here opens a new tab each time. A small helper on your Mac can show it in the Gmail tab that is open already, in the Chrome profile of its account. You can leave this out. Everything works without it.</p>
+      <p>You set it up once, on each Mac where you read your briefing in Chrome. It takes about two minutes.</p>
+      <ol class="presses">
+        <li>Press <b>Command</b> and the <b>space bar</b>, type <b>Terminal</b> and press <b>Return</b>. A window for typing opens.</li>
+        <li>${copyLine(tabLine, 'Copy this line')}. Click into the Terminal window, press <b>Command</b> and <b>V</b>, then <b>Return</b>.<code>${esc(tabLine)}</code></li>
+        <li>Your Mac asks whether “Briefing Gmail Tab” may control Google Chrome. Press <b>Allow</b>, or <b>OK</b>. When Terminal says “It works”, press an email here and try it.</li>
+      </ol>
+      <h3>What the helper does</h3>
+      <ul class="safety">
+        <li>It looks at the addresses and titles of your tabs in Chrome, to find the right one. The permission your Mac asks for would allow more than that.</li>
+        <li>It reads no mail, and nothing leaves your Mac.</li>
+        <li>If you are writing in that Gmail tab, the tab moves on to the email you press. Gmail normally keeps what you wrote under Drafts.</li>
+      </ul>
+      <dl>
+        <dt>Emails open in small windows of their own</dt><dd>Then Gmail is also installed as an app on your Mac. Put the line in again: at the end it says which switch to press.</dd>
+        ${gmails.length > 1 ? '<dt>An account opens in the wrong Chrome profile</dt><dd>Open claude.ai/code, choose “daily-briefing” and write: “Open my emails from this address in their own Chrome profile”, with the address.</dd>' : ''}
+        <dt>You do not want it any more</dt><dd>${copyLine('bash ~/Library/Application\\ Support/Daily\\ Briefing\\ Gmail/gmail-tab.sh --remove', 'Copy the line that takes it away')} and put it into Terminal the same way.</dd>
+      </dl>
+    </div>
+`);
+
 export const startPage = () => `
 <dialog id="start-page" aria-labelledby="start-page-title">
-  ${top('start-page', 'Settings', `<div class="pick" role="group" aria-label="Which part">${[['read', 'How it works'], ['accounts', 'Accounts'], ['reads', 'What it reads'], ['names', 'Names'], ['buckets', 'Buckets'], ['matters', 'What matters'], ['calendar', 'Calendar'], ['help', 'Help']].filter(([id]) => ({ names: reads('texts'), buckets: reads('mail'), calendar: reads('calendar') })[id] ?? true).map(([id, t], i) => `<button type="button" data-step-tab="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`)}
+  ${top('start-page', 'Settings', `<div class="pick" role="group" aria-label="Which part">${[['read', 'How it works'], ['accounts', 'Accounts'], ['reads', 'What it reads'], ['names', 'Names'], ['buckets', 'Buckets'], ['matters', 'What matters'], ['calendar', 'Calendar'], ['gmail', 'Opening emails'], ['help', 'Help']].filter(([id]) => ({ names: reads('texts'), buckets: reads('mail'), calendar: reads('calendar'), gmail: Boolean(tabLine) })[id] ?? true).map(([id, t], i) => `<button type="button" data-step-tab="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`)}
   <div class="wrap task-body start-body">
     <div data-step-body="read">
       <h3>Hello {{NAME}}. This page is written for you.</h3>
@@ -261,7 +288,7 @@ ${chose('calendar') ? `      <h3>The same events on your phone and computer</h3>
         <dt>A family calendar in iCloud</dt><dd>That one stays with Apple, and this page cannot show it. A Google calendar that you share with your family does show here.</dd>
       </dl>` : ''}
     </div>
-    <div data-step-body="help" hidden>
+${gmailTab()}    <div data-step-body="help" hidden>
       <h3>If something is not right</h3>
       <p class="kept-here" id="start-here" hidden><b>What you tick, add and choose is kept in this browser only.</b> Your other devices and the briefing cannot see it yet. Open claude.ai/code, choose “daily-briefing” and write: “My page does not keep my choices.”</p>
       <dl>

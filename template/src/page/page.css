@@ -457,6 +457,10 @@ dialog h2:focus { outline: none; }
 .start-body dt { padding-top: 12px; font-weight: 700; }
 .start-body dd { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
 .start-body .link-btn { min-height: 32px; font-size: inherit; }
+.presses { margin: 0 0 28px; padding: 0 0 0 26px; }
+.presses li { padding: 8px 0 8px 6px; }
+.presses li::marker { font-weight: 700; }
+.presses code { display: block; margin-top: 8px; padding: 12px 14px; border-radius: 6px; background: var(--panel); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
 .big { display: block; }
 .big span, .bucket label span { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 700; color: var(--label); }
 .start-body textarea, .bucket input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }

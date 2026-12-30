@@ -39,6 +39,7 @@ const searches = threads => { const out = []; for (let i = 0; i < Math.max(threa
 const STORIES = [
   { id: 'fence', title: 'The fence: yes or no', synopsis: 'Joan can start next week. She needs a yes or no by Friday.', status: 'action_required', priority: 5, development: 'Joan can start next week.', background: 'You asked three firms.', action: 'Tell Joan yes or no', memory: 'Waiting.' },
   { id: 'seed', title: 'Clover </script><b>seed', status: 'awaiting_reply', priority: 2, development: 'You asked Tomas for clover', memory: 'Ordered.' }];
+const RELEASE = { version: 7, commit: 'a'.repeat(40) };
 const calendar = (me, events) => ({ summary: me, events });
 
 const MORNINGS = [
@@ -62,7 +63,7 @@ function about(shop, mail) {
 
 /** One morning from the first script to the page, then the next run on top of it. */
 function play(m) {
-  const shop = workshop(m.who, { maker: m.maker }), pages = [], told = new Set();
+  const shop = workshop(m.who, { maker: m.maker, release: RELEASE }), pages = [], told = new Set();
   const step = (name, fn) => { try { return fn(); } catch (err) { find(m.name, `${name} stopped: ${String(err.stderr || err.message).split('\n').filter(l => /Error|at .*\.mjs|NOTED|not |must/i.test(l)).slice(0, 4).join(' | ')}`); throw Object.assign(new Error('stopped'), { told: true }); } };
   try {
     const mail = m.mail(), events = m.events(), outlook = m.microsoft ? fromMicrosoft() : [];
@@ -117,6 +118,42 @@ const STORE = docs => {
     onSnapshot: f => { (heard[p] ||= []).push(f); setTimeout(() => f(snap(p)), 5); return () => {}; }
   }) }) };
 };
+
+/** The helper that opens emails in the Gmail tab that is open is offered on a Mac with Chrome only, and spoken of once. */
+async function tryGmailTab(browser, url, name, offered) {
+  const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36', safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  for (const [device, platform, agent, touch, width] of [['a Mac', 'MacIntel', chrome, 0, 1200], ['a narrow window on a Mac', 'MacIntel', chrome, 0, 375], ['Safari', 'MacIntel', safari, 0, 1200], ['Edge', 'MacIntel', `${chrome} Edg/139.0.0.0`, 0, 1200], ['Windows', 'Win32', chrome, 0, 1200], ['an iPad', 'MacIntel', chrome, 5, 800]]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, userAgent: agent }), page = await ctx.newPage(), where = `${name}, opening emails on ${device}`;
+    page.setDefaultTimeout(2500);
+    page.on('pageerror', e => find(where, `the page stopped: ${e.stack}`));
+    await page.addInitScript(([p, t]) => {
+      Object.defineProperty(navigator, 'platform', { get: () => p }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => t });
+      Object.defineProperty(navigator, 'clipboard', { get: () => ({ writeText: async s => { window.COPIED = s; } }) });
+      let hidden = false; Object.defineProperty(document, 'hidden', { get: () => hidden });
+      window.AWAY = async () => { for (const x of [true, false]) { hidden = x; document.dispatchEvent(new Event('visibilitychange')); await new Promise(done => setTimeout(done, 20)); } };
+      addEventListener('click', e => { const a = e.target.closest?.('a[target="_blank"]'); if (a) e.preventDefault(); });
+    }, [platform, touch]);
+    await page.addInitScript(STORE, { 'choices/page': { welcomed: '2026-01-05T08:00:00Z' } });
+    try {
+      await page.goto(`file://${url}`); await page.waitForTimeout(150);
+      const wanted = offered && device.endsWith('Mac'), toast = () => page.evaluate(() => document.querySelector('#toast.is-on')?.innerText || '');
+      if (await page.locator('[data-step-tab="gmail"], [data-step-body="gmail"]').count() !== (wanted ? 2 : 0)) throw new Error(wanted ? 'it is not offered' : 'it is offered, and cannot work there');
+      await page.evaluate(() => window.AWAY()); if (/Gmail tab/.test(await toast())) throw new Error('it is spoken of before any email was opened');
+      const mail = page.locator('a[href*="mail.google.com"]'); if (!await mail.count()) { if (wanted) throw new Error('no email to open'); continue; }
+      const go = async () => { await mail.first().evaluate(a => a.click()); await page.evaluate(() => window.AWAY()); await page.waitForTimeout(60); };
+      await go(); if (/Gmail tab/.test(await toast()) !== wanted) throw new Error(wanted ? 'nothing speaks of it after an email' : 'it is spoken of, and cannot work there');
+      if (!wanted) continue;
+      await page.click('#toast button'); await page.waitForTimeout(60);
+      if (!await page.locator('[data-step-body="gmail"]').isVisible()) throw new Error('“Show me how” does not lead there');
+      if (await page.evaluate(() => document.querySelector('#start-page').scrollWidth > document.querySelector('#start-page').clientWidth + 1)) throw new Error('it scrolls sideways');
+      await page.locator('[data-step-body="gmail"] .kit-copy').first().click();
+      const line = await page.evaluate(() => window.COPIED), shown = await page.locator('.presses code').innerText();
+      if (line !== shown || !new RegExp(`^bash -c "\\$\\(curl -fsSL https://raw\\.githubusercontent\\.com/([\\w.-]+/[\\w.-]+)/${RELEASE.commit}/setup/mac/gmail-tab\\.sh\\)" gmail \\1 ${RELEASE.commit}$`).test(line)) throw new Error(`the line is wrong: ${line}`);
+      await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelector('#toast')?.classList.remove('is-on'));
+      await go(); if (/Gmail tab/.test(await toast())) throw new Error('it is spoken of a second time');
+    } catch (err) { find(where, err.message.split('\n')[0]); } finally { await ctx.close(); }
+  }
+}
 
 async function look(browser, m, html, n) {
   const name = m.name;
@@ -281,6 +318,7 @@ async function look(browser, m, html, n) {
     }
     // The first page of each morning is enough: the calendar is the same on the second.
     if (n === 1 && chose(m, 'calendar')) for (const [device, width] of [['phone', 375], ['computer', 1200]]) await tryCalendar({ browser, url: `file://${file}`, where: `${name}, the calendar on a ${device}`, find, store: STORE, me: m.who.email, events: m.events(), zone: m.who.timezone, width });
+    if (n === 1 && /ordinary|several|only texts/.test(name)) await tryGmailTab(browser, file, name, chose(m, 'mail'));
     if (n === 1 && /ordinary/.test(name)) await tryTasks({ browser, url: `file://${file}`, where: `${name}, a computer and a phone`, find });
     // Without the store, and in a browser that keeps nothing, it must still be readable.
     const bare = await (await browser.newContext({ viewport: { width: 375, height: 800 } })).newPage();

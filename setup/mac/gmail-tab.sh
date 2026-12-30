@@ -3,7 +3,9 @@
 # Lets an email that is clicked in the daily briefing open in the Gmail tab that is open already,
 # in whichever Chrome profile that is. For a Mac with Google Chrome.
 #
-#   bash gmail-tab.sh             installs it, or a newer version. gmail-tab.js must lie beside it.
+#   bash -c "$(curl …/gmail-tab.sh)" gmail KIT VERSION    installs it, or a newer version. The line is in the briefing's Settings.
+#                                 KIT is the GitHub project this comes from, VERSION the commit.
+#   bash gmail-tab.sh             the same, with gmail-tab.js beside it
 #   bash gmail-tab.sh --own ana@example.org    emails of this account always open in its own Chrome profile, even where
 #                                 another profile is signed in to it too. Again for another account. --own none: for none
 #   bash gmail-tab.sh --check     says how it stands and what it did last
@@ -25,7 +27,7 @@ LABEL="daily-briefing.gmail-tab"
 JOB="$HOME/Library/LaunchAgents/$LABEL.plist"
 MACHINE="gui/$(id -u)"
 STATE="$FOLDER/state.json"
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(dirname "${BASH_SOURCE[0]:-.}")" # nothing, where it was piped in
 
 say() { printf '%s\n' "$*"; }
 stop() { printf '%s\n' "$*" >&2; exit 1; }
@@ -53,17 +55,25 @@ case "${1:-}" in
     [ -d "$APP" ] || stop "The helper is not installed."
     launchctl print "$MACHINE/$LABEL" 2>/dev/null | grep -E '^[[:space:]]*(state|pid|last exit code) =' || say "The job is not loaded."
     cat "$STATE" 2>/dev/null || say "It has not written anything yet."; say ""; exit 0 ;;
-  "") ;;
+  "" | */*) ;;
   *) stop "Not known: $1" ;;
 esac
 
+open -Ra "Google Chrome" 2>/dev/null || stop "Google Chrome is not on this Mac, and this works only with Chrome."
+BUILD="$(mktemp -d)"; trap 'rm -rf "$BUILD"' EXIT
+if [ -n "${1:-}" ]; then
+  { [[ "$1" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] && [[ "${2:-}" =~ ^[0-9a-f]{40}$ ]]; } || stop "This line is not complete. Copy it again from your briefing, all of it."
+  say "This lets the emails you press in your briefing open in the Gmail tab you already have open. It takes about two minutes."
+  HERE="$BUILD"
+  for file in gmail-tab.js gmail-tab.sh; do
+    curl -fsSL "${BRIEFING_FROM:-https://raw.githubusercontent.com/$1/$2/setup/mac}/$file" -o "$HERE/$file" || stop "The helper could not be fetched. Check the internet connection and put this line in again."
+  done
+fi
 [ -f "$HERE/gmail-tab.js" ] || stop "gmail-tab.js has to lie in the same folder as this file."
-open -Ra "Google Chrome" 2>/dev/null || stop "Google Chrome is not on this Mac."
 mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents" "$FOLDER" || stop "The folder for the helper could not be made."
 
 # A new app needs the permission anew, so one that is the same stays as it is.
 if [ ! -d "$APP" ] || ! cmp -s "$HERE/gmail-tab.js" "$FOLDER/gmail-tab.js"; then
-  BUILD="$(mktemp -d)"; trap 'rm -rf "$BUILD"' EXIT
   NEW="$BUILD/Briefing Gmail Tab.app" LIST="$BUILD/Briefing Gmail Tab.app/Contents/Info.plist"
   osacompile -l JavaScript -o "$NEW" "$HERE/gmail-tab.js" || stop "The app could not be made. The one that was there is untouched."
   plutil -replace CFBundleIdentifier -string "$LABEL" "$LIST" &&
@@ -91,6 +101,26 @@ cat > "$JOB" <<PLIST
 </dict></plist>
 PLIST
 
+# Kept beside it, for --own, --check and --remove later.
+[ "$HERE" -ef "$FOLDER" ] || cp "$HERE/gmail-tab.sh" "$FOLDER/gmail-tab.sh" 2>/dev/null
+
+# Where Gmail is also installed as an app, Chrome sends emails into windows of that app until this is switched.
+gmail_app() {
+  local app id
+  for app in "$HOME/Applications/Chrome Apps.localized/Gmail.app" "$HOME/Applications/Chrome Apps/Gmail.app"; do
+    id="$(defaults read "$app/Contents/Info" CrAppModeShortcutID 2>/dev/null)"
+    [[ "$id" =~ ^[a-p]{32}$ ]] || continue
+    printf '%s' "chrome://app-settings/$id" | pbcopy
+    say "
+One thing more, because Gmail is also installed as an app on this Mac. Chrome puts emails into windows of that app, and nothing can bring those to the front.
+  1. In Chrome, in the window with your briefing, press Command and T.
+  2. Press Command and V, then Return. The address is copied already.
+  3. Under \"Opening supported links\" choose \"Open in Chrome browser\".
+The Gmail app stays and works as before. With several Chrome profiles, do this in each one that has the Gmail app. If that page does not open, that profile has none."
+    return
+  done
+}
+
 # macOS can only ask for the permission while Chrome is running.
 open -g -a "Google Chrome"
 rm -f "$STATE"
@@ -100,11 +130,11 @@ launchctl print "$MACHINE/$LABEL" >/dev/null 2>&1 || stop "The helper is in plac
 
 say "Installed. If the Mac asks whether \"Briefing Gmail Tab\" may control Google Chrome, press Allow (or OK)."
 for _ in $(seq "${BRIEFING_WAIT:-240}"); do
-  case "$(state)" in waiting) say "It works: the helper sees Chrome and waits for an email to be clicked."; exit 0 ;; "not allowed") break ;; esac
+  case "$(state)" in waiting) say "It works. Press an email in your briefing to try it. You can close this window."; gmail_app; exit 0 ;; "not allowed") break ;; esac
   sleep 1
 done
 if [ "$(state)" = "not allowed" ]; then
   open "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
   stop "The Mac did not allow it. In the window that opened, under Automation, turn on \"Google Chrome\" below \"Briefing Gmail Tab\". It then starts by itself within a few seconds."
 fi
-stop "It is installed but does not answer yet: $(state). Look with --check."
+stop "It is installed but does not answer yet: $(state). If the Mac still asks something, press Allow (or OK), and it starts by itself. If not, put this line in again."

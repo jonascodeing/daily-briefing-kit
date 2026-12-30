@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { google, includes, microsoft } from './sources.mjs';
 
 export const person = JSON.parse(fs.readFileSync(new URL('../person.json', import.meta.url), 'utf8'));
-export const { version } = JSON.parse(fs.readFileSync(new URL('../kit.json', import.meta.url), 'utf8'));
+export const { version, commit = '' } = JSON.parse(fs.readFileSync(new URL('../kit.json', import.meta.url), 'utf8'));
 
 /** What they chose to have read (sources.mjs). Copies from before there was a choice were set up for these two. */
 export const sources = Array.isArray(person.sources) ? person.sources : ['mail', 'calendar'];

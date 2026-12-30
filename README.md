@@ -73,8 +73,11 @@ Where Gmail is installed as an app, Chrome (since 139) moves the email into a wi
 bring to the front: then the new window stays and the one from the email before is closed. It works best with that turned
 off, in the settings Chrome has for that app: "Opening supported links", "Open in Chrome browser". An account that is signed in
 to two profiles can be told to open in its own one every time: `gmail-tab.sh --own <address>`. An update keeps that.
-macOS asks once whether it may control Chrome. Nobody gets it by itself: no step of the
-setup and no update installs it. `setup/gmail-tab.test.mjs` tries it with an invented Chrome, so try a change on a real Mac too.
+macOS asks once whether it may control Chrome.
+
+Nobody gets it by itself: no step of the setup and no update installs it, and an update of the kit does not reach one that is in use. The page offers it,
+on a Mac with Chrome only: Settings, "Opening emails", with one line for Terminal that names the version in use, and once in a line at the foot of the
+page, when someone comes back from an email (`src/page/start.js`). `prompts/help.md` has the rest. `setup/gmail-tab.test.mjs` tries it with an invented Chrome, so try a change on a real Mac too.
 
 ## Several accounts, and Microsoft
 

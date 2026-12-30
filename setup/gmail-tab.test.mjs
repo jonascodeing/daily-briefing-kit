@@ -398,13 +398,15 @@ test('the app itself runs, says how it stands without a name or a subject, and s
 function mac(says = 'waiting') {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-tab-')), bin = path.join(home, 'bin'); fs.mkdirSync(bin);
   const command = (name, lines) => fs.writeFileSync(path.join(bin, name), `#!/bin/bash\necho "${name} $*" >> "$HOME/said"\n${lines}\n`, { mode: 0o755 });
-  command('uname', 'echo Darwin'); command('open', ''); command('codesign', ''); command('tccutil', '');
+  command('uname', 'echo Darwin'); command('pbcopy', 'cat > "$HOME/clipboard"'); command('defaults', 'cat "$2.id" 2>/dev/null'); command('open', ''); command('codesign', ''); command('tccutil', '');
   command('osacompile', 'while [ "$1" != -o ]; do shift; done; mkdir -p "$2/Contents/MacOS"; cp "$3" "$2/Contents/MacOS/applet"');
   command('plutil', '[ -d "$(dirname "${@: -1}")" ] && echo "$2 $4" >> "${@: -1}"');
   command('launchctl', `case "$1" in bootstrap) echo '{"state":"${says}","did":[]}' > "$HOME/Library/Application Support/Daily Briefing Gmail/state.json";; esac; exit 0`);
   const run = (...args) => spawnSync('bash', [path.join(MAC, 'gmail-tab.sh'), ...args], { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, BRIEFING_WAIT: '2' }, encoding: 'utf8' });
+  /** The line from the page, as Terminal runs it: the script comes in by itself, and fetches its files. */
+  const line = (kit, commit, folder = MAC) => spawnSync('bash', ['-c', fs.readFileSync(path.join(MAC, 'gmail-tab.sh'), 'utf8'), 'gmail', ...(kit ? [kit, commit] : [])], { cwd: home, env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, BRIEFING_WAIT: '2', ...(folder && { BRIEFING_FROM: `file://${folder}` }) }, encoding: 'utf8' });
   const said = () => { const f = path.join(home, 'said'), all = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; fs.rmSync(f, { force: true }); return all; };
-  return { home, run, said, app: path.join(home, 'Applications/Briefing Gmail Tab.app'), folder: path.join(home, 'Library/Application Support/Daily Briefing Gmail'), job: path.join(home, 'Library/LaunchAgents/daily-briefing.gmail-tab.plist') };
+  return { home, run, line, said, app: path.join(home, 'Applications/Briefing Gmail Tab.app'), folder: path.join(home, 'Library/Application Support/Daily Briefing Gmail'), job: path.join(home, 'Library/LaunchAgents/daily-briefing.gmail-tab.plist') };
 }
 
 test('it is installed with one command, keeps its permission when nothing changed, and goes away whole', () => {
@@ -421,6 +423,21 @@ test('it is installed with one command, keeps its permission when nothing change
   assert.equal(m.run('--own', 'none').status, 0); assert.equal(fs.existsSync(path.join(m.folder, 'own.txt')), false);
   assert.equal(m.run('--remove').status, 0); for (const f of [m.app, m.folder, m.job]) assert.equal(fs.existsSync(f), false);
   assert.notEqual(m.run('--check').status, 0);
+});
+
+test('the line from the page installs it with nothing beside it, and what it leaves can change and remove it', () => {
+  const m = mac(), KIT = 'friend/daily-briefing-kit', AT = 'a'.repeat(40), r = m.line(KIT, AT);
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /two minutes[\s\S]*press Allow[\s\S]*It works/); assert.doesNotMatch(r.stdout, /installed as an app/); assert.equal(r.stderr, '');
+  for (const f of ['gmail-tab.js', 'gmail-tab.sh']) assert.equal(fs.readFileSync(path.join(m.folder, f), 'utf8'), fs.readFileSync(path.join(MAC, f), 'utf8'));
+  assert.deepEqual(fs.readdirSync(m.home).filter(f => /gmail-tab/.test(f)), []); m.said();
+  assert.equal(m.line(KIT, AT).status, 0); assert.doesNotMatch(m.said(), /osacompile|tccutil/); // once more changes nothing
+  const kept = (...args) => spawnSync('bash', [path.join(m.folder, 'gmail-tab.sh'), ...args], { env: { ...process.env, HOME: m.home, PATH: `${path.join(m.home, 'bin')}:${process.env.PATH}`, BRIEFING_WAIT: '2' }, encoding: 'utf8' });
+  assert.equal(kept('--own', 'maria@farm.example').status, 0); assert.match(kept('--check').stdout, /"state":"waiting"/); assert.equal(kept().status, 0);
+  const app = path.join(m.home, 'Applications/Chrome Apps.localized/Gmail.app/Contents'); fs.mkdirSync(app, { recursive: true }); fs.writeFileSync(path.join(app, 'Info.id'), 'abcdefghijklmnop'.repeat(2));
+  assert.match(m.line(KIT, AT).stdout, /It works[\s\S]*installed as an app[\s\S]*"Open in Chrome browser"/); assert.equal(fs.readFileSync(path.join(m.home, 'clipboard'), 'utf8'), `chrome://app-settings/${'abcdefghijklmnop'.repeat(2)}`);
+  assert.equal(kept('--remove').status, 0); assert.equal(fs.existsSync(m.folder), false);
+  // A line that was cut off, and no way to the internet: said in plain words, and nothing is left behind.
+  for (const [kit, at, folder] of [[KIT, AT.slice(1)], [KIT, ''], ['friend/kit; true', AT], [KIT, AT, '/nowhere']]) { const bad = m.line(kit, at, folder); assert.equal(bad.status, 1, kit); assert.match(bad.stderr, /not complete|could not be fetched/); assert.equal(fs.existsSync(m.folder), false); }
 });
 
 test('it says what to do when the Mac does not allow it or the app gives no answer', () => {
