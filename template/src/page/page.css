@@ -700,6 +700,56 @@ dialog.sheet::backdrop { background: rgb(47 58 36 / .5); }
   .cal-tools .kit-btn { width: 100%; justify-content: center; }
 }
 
+/* Settings, "Accounts", and the steps for adding one. The pictures come from helper/guide.css. */
+#account-list { margin: 6px 0 0; padding: 0; list-style: none; }
+.account { padding: 16px 0; border-top: 1px solid var(--hair); }
+.account:last-child { border-bottom: 1px solid var(--hair); }
+.account-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.account h4 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.account-main { padding: 2px 9px; border: 1px solid var(--hair); border-radius: 99px; font-size: 13px; }
+.account-mail { margin: 2px 0 0; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.account-reads { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.account-reads li { padding: 3px 11px; border-radius: 99px; background: var(--sage); font-size: 15px; }
+.account-state { margin: 10px 0 0; font-size: 16px; }
+.account-state.fine { color: var(--muted); }
+.account-state.soon { padding-left: 12px; border-left: 4px solid var(--link); }
+.account-state.wants { padding-left: 12px; border-left: 4px solid var(--gold); }
+.account.leaving h4, .account.leaving .account-mail { color: var(--muted); text-decoration: line-through; }
+.account-do { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 6px; }
+.account-do .link-btn { min-height: 44px; font-size: 16px; }
+.account-do .kit-btn, #account-new, .account-go { border: 0; }
+#account-new { min-height: 48px; padding: 0 24px; font-size: 16px; }
+#account-form, #account-press { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+#account-form[hidden], #account-press[hidden], #account-form > [hidden], #account-press > [hidden] { display: none; }
+#account-kinds .pick { margin-top: 8px; }
+#account-ticks legend { margin-bottom: 4px; padding: 0; font-weight: 700; }
+.account-tick { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); cursor: pointer; }
+.sheet .account-tick input { flex: none; width: 24px; min-height: 0; height: 24px; margin: 1px 0 0; padding: 0; accent-color: var(--ink); }
+.account-tick > span { flex: 1; min-width: 0; }
+.account-tick b, .account-tick .small { display: block; }
+.account-tick .small { margin-top: 2px; line-height: 1.4; }
+.account-why { color: var(--ink); }
+#account-also { scroll-margin-bottom: 110px; padding: 10px 14px; border-left: 4px solid var(--gold); background: #fff; color: var(--ink); }
+#account-press h3 { font-size: 19px; }
+#account-press section > * + * { margin-top: 12px; }
+#account-press #account-press-second { padding-top: 18px; border-top: 1px solid var(--hair); }
+#account-no summary { min-height: 44px; padding: 9px 0; color: var(--link); font-weight: 600; cursor: pointer; }
+#account-no > * + * { margin-top: 10px; }
+#account-words { padding: 12px 14px; border-radius: 6px; background: var(--panel); overflow-wrap: anywhere; }
+.account-go-p { margin: 0; text-align: center; }
+.account-go { min-height: 48px; padding: 0 24px; font-size: 16px; }
+#account-sheet { width: min(620px, 100%); }
+#account-sheet .sheet-do { position: sticky; bottom: -24px; z-index: 2; margin: 0 calc(-1 * clamp(18px, 4vw, 28px)) -24px; padding: 10px clamp(18px, 4vw, 28px) 18px; background: var(--cream); border-top: 1px solid var(--hair); }
+#account-sheet .sheet-do .saved { flex-basis: 100%; min-height: 0; margin: 0; color: #94472F; }
+#account-sheet .sheet-do .saved:empty { display: none; }
+#account-sheet .g .g-ctl button, #account-sheet .g .g-text summary { color: var(--link); }
+#account-sheet .g .g-ctl button:disabled { color: #8b907f; }
+#account-sheet .g .g-say, #account-sheet .g .g-list button b { color: var(--ink); }
+#account-sheet .g .g-list button { color: var(--muted); }
+#account-sheet .g .g-list .now button { background: var(--sage); color: var(--ink); }
+#account-sheet .g .g-list .now button::before { background: var(--ink); }
+#account-sheet .g .g-small { color: var(--muted); font-size: 14px; }
+
 /* Action kits: the shapes come from action-kit.mjs, the look from this page. */
 .kit, .kit-open { --action: var(--picked); --paper: #fff; --rule: var(--line); --rule-light: var(--hair); --new-c: #56663A; --hs: var(--link); --await: var(--link); --action-bg: #F6E9C6; --sans: inherit; }
 .kit-open { min-height: 44px; margin: 4px 0 6px; padding: 0 16px; border-radius: 6px; background: #fff; font-size: 15px; font-weight: 600; letter-spacing: 0; }

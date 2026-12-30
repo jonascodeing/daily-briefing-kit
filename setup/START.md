@@ -57,7 +57,8 @@ This is my permission for all of the following:
   there myself**. Claude asks me for this once, on the page. You and the morning runs never do it;
 - create one scheduled task that writes the briefing each morning, and run it once as a test;
 - later, when I ask in a conversation for a change to my briefing, such as another time zone or another account: put it on
-  `main` of that repository for me. My asking is enough, and I want no button to press on GitHub. The morning runs never do this;
+  `main` of that repository for me. My asking is enough, and I want no button to press on GitHub. The morning runs do
+  this for one thing only: accounts that I add, change or take away on my page myself, under **Settings**, **Accounts**;
 - fetch improvements automatically. My friend sends out new versions of the briefing from the
   public GitHub project `jonascodeing/daily-briefing-kit`. Before each run, my copy may take
   the newest version sent out there and use its scripts and instructions. I know that I have
@@ -186,7 +187,7 @@ If something is missing or refused, give me one list with only what I need, fill
 
 Look again then. If they still do not appear, ask me to paste this text into a new session. If Microsoft says that an administrator has to
 approve it, tell me to send this to whoever looks after our Microsoft account: "Please allow the Microsoft 365 connector for Claude in
-Microsoft Entra." Carry on without it meanwhile, and say how to add it later: by asking you.
+Microsoft Entra." Carry on without it meanwhile, and say how to add it later: on the page, under **Settings**, **Accounts**.
 If my mail is with neither Google nor Microsoft, tell me that it cannot be read, and ask whether I want the rest.
 
 **Training.** With a personal plan, a switch in my Claude settings decides whether Anthropic may train its AI on my chats, these and the
@@ -293,7 +294,7 @@ node setup/new-person.mjs /full/path/to/my/daily-briefing ../me.json ../release.
 is the owner of `jonascodeing/daily-briefing-kit`, I am the one who made this: add `"first":true`, so that new
 versions come to me before anyone else. Then, in my repository, run `npm install` and `node update.mjs`, which should answer `UP TO DATE`.
 
-Commit everything now and push it to `main`, so that nothing is lost if this conversation stops. I allow pushing there for the setup, and later only for a change I ask for myself. First
+Commit everything now and push it to `main`, so that nothing is lost if this conversation stops. I allow pushing there for the setup, and later only for a change I ask for myself, in a conversation or on my page. First
 check with `git status` that no `state.enc`, `briefing.json` or `dist/` is included.
 
 `person.json` now holds the key to the memory. Never show it to me or print it.
@@ -495,6 +496,8 @@ In a few short lines:
   shows me around and lets me say what matters to me and, with email, change my buckets;
 - what it reads and what it does not, in one line, and that **Settings**, then **What it reads**, says this with how to
   change it;
+- that I can add another Gmail, Outlook, calendar or Drive at any time on the page itself: **Settings**, **Accounts**,
+  **Add an account**. It shows each press, and the next daily briefing reads it. Taking one away works there too;
 - with Google Calendar: that **Calendar** at the top of the page shows my whole calendar, and that what I change there
   changes in Google Calendar. Events from Outlook show there too, and are changed in Outlook. The first time, Claude asks whether the page may use it: I choose
   Allow. If I have an iPhone or a Mac, or use Outlook on Windows, **Settings**, then **Calendar**, says how the same
@@ -502,7 +505,7 @@ In a few short lines:
 - when it is rewritten, and that each run uses some of my Claude plan;
 - **if anything is wrong or should change:** open https://claude.ai/code , choose
   `daily-briefing`, and say it in my own words, like "my briefing didn't come", "send it at 7",
-  "add another email account" or "stop it for two weeks". No need to keep this conversation;
+  "call me Jo" or "stop it for two weeks". No need to keep this conversation;
 - that improvements arrive by themselves. The version number is at the bottom of the page;
 - that under **Tasks** I can tick things off, add my own, with a photo if I like, and put them off. A
   press on the box ticks it, a press on the words opens it. All my devices know, and so does the

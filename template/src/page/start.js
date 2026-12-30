@@ -24,6 +24,7 @@
     if (next) show(next); else page.close();
   });
   page.addEventListener('input', function () { touched = true; });
+  all('[data-step-to]', page).forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-step-to')); }); });
 
   // ── saving, and saying so ───────────────────────────────────────────────────
   var LATER = 'Saved. New mail is sorted this way from your next briefing on.';

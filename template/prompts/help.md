@@ -47,7 +47,8 @@ new version arrives by itself.
 ## What it reads: switching something on or off
 
 {{NAME}} chose what is read: {{READS}}. `person.json` holds the choice under `sources` (`mail`,
-`calendar`, `drive`, `outlook`, `outlookcal`, `onedrive`, `texts`), and the lock refuses the rest, here too. Only {{NAME}} changes it. Never
+`calendar`, `drive`, `outlook`, `outlookcal`, `onedrive`, `texts`), and the lock refuses the rest, here too. Only {{NAME}} changes it: on the
+page, under **Settings**, **Accounts**, which shows every press, or by asking you. Never
 suggest reading more unless they ask what else there is. What each one reads, what for, what keeps it safe and what it needs is in
 `src/sources.mjs`. Before something is switched on, tell them those lines for it, in full, and wait for a clear yes.
 
@@ -74,7 +75,18 @@ to start afresh without any memory: {{NAME}} deletes the branch `claude/briefing
 `setup/new-person.mjs` in the kit describes. One Microsoft account can be read, and any number of Google accounts. Mail
 that is with neither cannot be. Never suggest forwarding: the answers sent from there would be missed.
 
-**Adding a Google account:**
+**{{NAME}} can do this without you:** on the page, **Settings**, **Accounts**, **Add an account**. The page keeps it in its store under
+`choices/accounts`, and the next daily briefing takes it over (`src/accounts-asked.mjs`) and puts it into `person.json`. Never write to
+`choices/accounts` yourself. If something added there does not arrive, look in the last run for what that script said:
+
+| It said | What to do |
+| --- | --- |
+| `nothing new`, though {{NAME}} added something | It was not finished: under **Accounts** it says **Not finished yet**, with **Carry on**. Or the page does not keep choices: see that part below |
+| `NOT YET`, with two versions | A new version is about to come. It is taken over once that is in use. If that lasts longer than a day, add it as below |
+| `this copy is from before` or `main did not take it` | Add it as below, once. After that the page can do it |
+| It was taken over, but nothing has come from it | The connection is missing, or the task does not have it: number 2 below, and number 3 under "What it reads" |
+
+**Adding a Google account from here:**
 
 1. Ask what may be read there, email, files or both, and whether its calendar should show. Ask whether their Claude plan is personal (Pro or
    Max) or business (Team or Enterprise), if you do not know. A business plan connects one account of a kind, so go to 3.

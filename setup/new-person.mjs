@@ -26,6 +26,7 @@
  *       a Google account that is connected in Claude beside the main one
  *   {"email":"maria@outlook.com","kind":"microsoft"}
  *       the Microsoft account, if there is a Google one too. What is read there follows from "sources"
+ * "asked" is what was done of the accounts asked for on the page (template/src/accounts-asked.mjs).
  * With "reads":[] only the address counts as theirs, for an account of which just the calendar is
  * shared with the main one: its id then stands in "calendars".
  *
@@ -218,7 +219,7 @@ export function copyFor(target, input, release, old = {}) {
     taken.push(name);
     return a.kind === 'microsoft' ? { email: a.email, label: name, kind: 'microsoft' } : { email: a.email, label: name, through: a.through || 'connection', reads: a.reads ?? ['mail'] };
   });
-  write('person.json', `${JSON.stringify({ name: p.name, otherNames: p.otherNames, email: p.email, label, accounts, timezone: p.timezone, pronouns: p.pronouns, calendars: p.calendars, sources: IDS.filter(s => p.sources.includes(s)), memoryKey: old.memoryKey || crypto.randomBytes(32).toString('base64url'), page: old.page || { slug: '', url: '' }, updates: old.updates || { from, ...(p.first === true && { first: true }) } }, null, 2)}\n`);
+  write('person.json', `${JSON.stringify({ name: p.name, otherNames: p.otherNames, email: p.email, label, accounts, timezone: p.timezone, pronouns: p.pronouns, calendars: p.calendars, sources: IDS.filter(s => p.sources.includes(s)), memoryKey: old.memoryKey || crypto.randomBytes(32).toString('base64url'), page: old.page || { slug: '', url: '' }, updates: old.updates || { from, ...(p.first === true && { first: true }) }, ...(p.asked?.length && { asked: p.asked }) }, null, 2)}\n`);
 }
 
 /** Correct details in a copy that is in use. */

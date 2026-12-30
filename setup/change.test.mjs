@@ -129,7 +129,7 @@ test('if GitHub does not take it on main, nothing is lost and it says so', () =>
   assert.match(r.said, /^ONE PRESS NEEDED: main did not take it \(.*(?:protected|rejected|declined).*\)\. The change waits on the branch claude\/change-/);
   assert.equal(p.main(), at);
   fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n');
-  const none = p.run('save', { timezone: 'America/Denver' });
+  const none = p.run('save', { timezone: 'Europe/Paris' }); // another change: the same one, made in the same second, is on its branch already
   assert.deepEqual([none.status, /^NOT CHANGED: /.test(none.said)], [1, true]);
   fs.rmSync(p.hub, { recursive: true });
   assert.match(p.run('look', { timezone: 'America/Denver' }).said, /^NOT CHANGED: /, 'and without GitHub');

@@ -200,6 +200,49 @@ try {
   assert.deepStrictEqual([JSON.parse(read(...here('person.json'))).memoryKey, JSON.parse(read(...here('person.json'))).updates], [before.memoryKey, before.updates]);
   ok('a change that was asked for is in the next run, without a button');
 
+  // An account they added on their page: the morning run takes it over by itself, once.
+  const home = at('home'), asks = list => {
+    const record = path.join(home, '.claude/projects', fs.realpathSync(at(...here())).replace(/[^A-Za-z0-9]/g, '-')), line = content => JSON.stringify({ timestamp: new Date().toISOString(), message: { content: [content] } });
+    fs.mkdirSync(record, { recursive: true });
+    fs.writeFileSync(path.join(record, 's.jsonl'), [line({ type: 'tool_use', id: 't1', name: 'mcp__claude-artifacts__db_list', input: { slug: 'x', collection: 'choices' } }), line({ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: JSON.stringify({ id: 'accounts', data: { asks: list } }) }] })].join('\n'));
+  };
+  const takeOver = (...args) => { const file = at(...here('src/accounts-asked.mjs')); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll("'/tmp/", `'${at('tmp')}/`)); return execFileSync(process.execPath, ['src/accounts-asked.mjs', ...args], { cwd: at(...here()), env: { ...env, HOME: home }, encoding: 'utf8' }); };
+  const details = () => JSON.parse(read(...here('person.json'))), onMain = () => JSON.parse(run(at('remote.git'), 'git', 'show', 'main:person.json')), wanted = { id: 'abc12345', at: new Date().toISOString(), email: 'maria@club.example', kind: 'google', label: '', reads: ['mail'] };
+  newDay(); update(); asks([{ ...wanted, open: true }]);
+  assert.match(takeOver(), /nothing new/);
+  asks([wanted]);
+  assert.match(takeOver('--update'), /nothing new/);
+  assert.match(takeOver(), /^ACCOUNTS CHANGED, as Maria asked on the page:\n- NEW account: maria@club\.example \(mail, through a connection in Claude\)\n/);
+  assert.ok(details().accounts.some(a => a.email === 'maria@club.example') && onMain().accounts.some(a => a.email === 'maria@club.example'), 'here and on GitHub');
+  assert.match(read(...here('prompts/routine-prompt.md')), /maria@club\.example/);
+  assert.deepStrictEqual([onMain().memoryKey, onMain().updates, onMain().asked], [before.memoryKey, before.updates, ['abc12345']]);
+  assert.match(takeOver(), /nothing new/, 'not a second time');
+  assert.strictEqual(run(at('remote.git'), 'git', 'log', '-1', '--format=%s', 'main'), 'Changed as asked on the page: what is read, other accounts');
+  newDay(); assert.match(update(), /^UP TO DATE\. Version 9/); asks([wanted]);
+  assert.match(takeOver(), /nothing new/, 'nor the next day');
+  asks([wanted, { ...wanted, id: 'abc99999', reads: [], gone: true }]);
+  assert.match(takeOver('--update'), /Account not read any more: maria@club\.example/);
+  assert.ok(!onMain().accounts.some(a => a.email === 'maria@club.example'));
+  ok('an account added on the page is read from the next daily briefing on, and one taken away is not');
+
+  // GitHub does not take it: nothing changes here either, no branch is left for somebody to press, and it is tried again.
+  const branches = run(at('remote.git'), 'git', 'branch', '--format=%(refname:short)');
+  fs.writeFileSync(at('remote.git/hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  asks([{ ...wanted, id: 'abc77777' }]);
+  assert.match(takeOver(), /^ACCOUNTS NOT CHANGED: .*main did not take it/);
+  assert.ok(!details().accounts.some(a => a.email === 'maria@club.example'));
+  assert.deepStrictEqual(JSON.parse(read('tmp/connector-choices/asked.json')), { refused: {}, failed: true });
+  assert.strictEqual(run(at('remote.git'), 'git', 'branch', '--format=%(refname:short)'), branches);
+  fs.rmSync(at('remote.git/hooks/pre-receive'));
+  assert.match(takeOver(), /^ACCOUNTS CHANGED/);
+  // A copy whose rules are from before this: never against its own rules.
+  newDay(); update(); fs.writeFileSync(at(...here('CLAUDE.md')), read(...here('CLAUDE.md')).replace(/accounts-asked\.mjs/g, 'x')); run(at(...here()), 'git', 'commit', '-qam', 'Old rules'); run(at(...here()), 'git', 'push', '-q', 'origin', 'HEAD:main');
+  const was = run(at('remote.git'), 'git', 'rev-parse', 'main');
+  asks([{ ...wanted, id: 'abc88888', reads: ['mail', 'drive'] }]);
+  assert.match(takeOver(), /^ACCOUNTS NOT CHANGED: .*this copy is from before/);
+  assert.strictEqual(run(at('remote.git'), 'git', 'rev-parse', 'main'), was);
+  ok('if it cannot be taken over, everything stays as it is and the page says so');
+
   assert.throws(() => nextRelease(null, { commit: 'a', changes: ' ' }), /plain words/);
   assert.throws(() => nextRelease(null, { changes: 'x', how: 'undo' }), /no earlier version/);
   ok('nothing is sent out without saying what changed');

@@ -26,7 +26,8 @@ repository says who owns it.
 
 **If something is wrong or should change:** open https://claude.ai/code , choose this
 repository, and say it in your own words. "My briefing didn't come." "Send it at 7."
-"Stop reading my Google Drive." "Add my other email." "Stop the updates."
+"Stop reading my texts." "Stop the updates." Mail accounts, calendars and Drive are added
+and taken away on the page itself, under Settings, Accounts.
 
 The scheduled task itself is at https://claude.ai/code/routines
 

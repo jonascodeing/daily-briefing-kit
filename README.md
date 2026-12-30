@@ -131,11 +131,19 @@ is an invented calendar for the scan and for demos, and `setup/try-calendar.mjs`
 
 ## When someone wants something changed
 
-Most of it they change on their page. For the rest, such as the time zone, another account or what is read, they say it at
+Most of it they change on their page. For the rest, such as the time zone, their name or their texts, they say it at
 claude.ai/code, and their Claude follows "Change a detail" in `template/prompts/help.md`. `setup/change.mjs` says what would be
 different (`look`) and puts it on `main` of their own repository (`save`). They press nothing on GitHub: what they say in that
 conversation is the yes. What goes there is made from their details and this kit and never taken from the session's folder, so nothing else can come along with it.
-The scheduled runs never change what was chosen. A copy from before this has a stricter `CLAUDE.md`, which an update may not
+The scheduled runs never change what was chosen, but for one thing.
+
+**Accounts** are added, changed and taken away on the page (Settings, Accounts; `template/src/page/accounts.js`). The page shows the
+presses that only the person can do, in claude.ai's connections, and keeps what they want as `choices/accounts`. The next daily run reads that
+before anything else and has the same `change.mjs save` put it on `main` (`template/src/accounts-asked.mjs`); an update only takes over what
+is to be read no longer. The lock refuses every session that tries to write to `choices/accounts`. If `main` does not take it, nothing changes, the page
+says so and it is tried again. `setup/asked.test.mjs` has the hard cases.
+
+A copy from before this has a stricter `CLAUDE.md`, which an update may not
 overrule: there it takes the button on GitHub once more. `setup/change.test.mjs` has the hard cases.
 
 ## When something goes wrong

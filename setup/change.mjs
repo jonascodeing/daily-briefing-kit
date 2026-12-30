@@ -13,6 +13,10 @@
  * folder. So nothing else that a session wrote there comes along, the lock is always the kit's
  * own, and the memory's key and the address of the updates stay as they are.
  *
+ * A morning run may do it as well, for one thing: accounts the person added, changed or took away on
+ * their own page (template/src/accounts-asked.mjs). Then `asked` names what was done, and only what
+ * is read may change with it. If it cannot go to `main`, nothing is left behind for somebody to press.
+ *
  * A copy from before this existed says in its CLAUDE.md never to push to `main`, whatever a
  * file says. An update must not talk it out of that, so there the person presses once more. That
  * change brings the new CLAUDE.md, and with it this way.
@@ -29,6 +33,8 @@ const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAID = { name: 'Name', otherNames: 'Also called', email: 'Main address', timezone: 'Time zone', pronouns: 'Pronouns', page: 'Page', sources: 'What is read', accounts: 'Other accounts', calendars: 'Other calendars' };
 /** What the CLAUDE.md of a copy says once this way is allowed there. */
 const ALLOWED = /change\.mjs save/;
+/** And once a run may do it for what was asked on the page. */
+const ALLOWED_RUN = /accounts-asked\.mjs/, FOR_RUN = ['email', 'sources', 'accounts', 'calendars', 'asked'];
 
 const json = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const reason = err => (err.stderr?.toString() || err.message || '').split('\n').map(l => l.trim()).filter(Boolean).find(l => /rejected|denied|error|fatal|protected/i.test(l))?.slice(0, 200) || String(err.message).split('\n')[0].slice(0, 200);
@@ -53,21 +59,23 @@ export function differences(before, after) {
 
 export function change(how, folder, changes, release) {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes) || !Object.keys(changes).length) throw new Error('say what changes, like {"timezone":"America/Denver"}');
-  for (const k of Object.keys(changes)) if (!Object.hasOwn(SAID, k)) throw new Error(`"${k}" cannot be changed. These can: ${Object.keys(SAID).join(', ')}`);
+  const byRun = Object.hasOwn(changes, 'asked');
+  if (byRun && (!Array.isArray(changes.asked) || changes.asked.length > 40 || changes.asked.some(id => !/^[a-z0-9]{6,40}$/.test(id)) || Object.keys(changes).some(k => !FOR_RUN.includes(k)))) throw new Error('what was asked on the page can only change what is read');
+  for (const k of Object.keys(changes)) if (!Object.hasOwn(SAID, k) && k !== 'asked') throw new Error(`"${k}" cannot be changed. These can: ${Object.keys(SAID).join(', ')}`);
   const git = (args, cwd = folder) => execFileSync('git', args, { cwd, stdio: 'pipe', timeout: 300000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).toString().trim();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-save-')), next = path.join(tmp, 'next');
   try {
     git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
     git(['worktree', 'add', '-q', '--detach', next, 'origin/main']);
-    const person = path.join(next, 'person.json'), before = json(person), allowed = ALLOWED.test(fs.readFileSync(path.join(next, 'CLAUDE.md'), 'utf8'));
+    const person = path.join(next, 'person.json'), before = json(person), allowed = (byRun ? ALLOWED_RUN : ALLOWED).test(fs.readFileSync(path.join(next, 'CLAUDE.md'), 'utf8'));
     changeFor(next, changes, release);
     const after = json(person), lines = differences(before, after);
     if (after.memoryKey !== before.memoryKey || JSON.stringify(after.updates) !== JSON.stringify(before.updates)) throw new Error('the key or the updates would change');
-    if (!lines.length) return ['NOTHING TO CHANGE. It is like that already.'];
+    if (!lines.length && JSON.stringify(before.asked) === JSON.stringify(after.asked)) return ['NOTHING TO CHANGE. It is like that already.'];
     if (how === 'look') return ['WOULD CHANGE, and nothing has changed yet:', ...lines.map(l => `- ${l}`)];
 
     git(['add', '-A'], next);
-    git(['commit', '-q', '-m', `Changed as asked: ${Object.keys(changes).map(k => SAID[k].toLowerCase()).join(', ')}`], next);
+    git(['commit', '-q', '-m', `Changed as asked${byRun ? ' on the page' : ''}: ${Object.keys(changes).filter(k => SAID[k]).map(k => SAID[k].toLowerCase()).join(', ') || 'nothing new'}`], next);
     const commit = git(['rev-parse', 'HEAD'], next);
     let why = 'this copy is from before changes were saved without it. This is the last time';
     if (allowed) {
@@ -77,6 +85,7 @@ export function change(how, folder, changes, release) {
         why = '';
       } catch (err) { why = `main did not take it (${reason(err)})`; }
     }
+    if (why && byRun) throw new Error(why);
     if (why) {
       const branch = `claude/change-${commit.slice(0, 8)}`;
       git(['push', '-q', 'origin', `HEAD:refs/heads/${branch}`], next);

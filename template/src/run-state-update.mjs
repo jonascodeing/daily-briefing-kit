@@ -241,6 +241,8 @@ const updatedState = {
   } : currentState.lastBrief,
   // Up to when the mail of further accounts had come in (mailboxes.mjs).
   boxesAt: { ...currentState.boxesAt, ...updateData.boxesAt },
+  // What is read of each account now. What is missing next time was taken away (chosen.mjs).
+  reading: currentState.reading,
   // What his phone was told, so no run tells him twice.
   alerts: [...(currentState.alerts || []), ...(updateData.alert ? [{ at: now.toISOString(), text: updateData.alert }] : [])].slice(-10),
   recentRuns

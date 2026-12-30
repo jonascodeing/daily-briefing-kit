@@ -419,7 +419,8 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
 <meta name="claude:search" content="A private daily briefing: the bottom line, the week ahead, one story for each open matter with its sources, and tasks to tick off and projects.">
 <style>@font-face{font-family:'Schibsted Grotesk';font-weight:400 900;src:url(data:font/woff2;base64,${asset('../assets/schibsted-grotesk.woff2').toString('base64')}) format('woff2')}
 ${kitCss()}
-${asset('page/page.css')}</style>
+${asset('page/page.css')}
+${asset('helper/guide.css')}</style>
 </head>
 <body data-without="${without()}" data-written="${esc(meta.generatedAt)}" data-date="${esc(today)}" data-schedule="${esc(schedule || '')}" data-signs="${esc(JSON.stringify((sections.signs || []).filter(s => !s.byHand)))}">
 ${watchErrors}
@@ -468,6 +469,9 @@ ${asset('page/sync.js')}
 ${asset('page/files.js')}
 ${asset('page/page.js')}</script>
 ${['choices', 'names', ...(sections.bills ? ['bills'] : []), 'mail', 'filter', 'cal-live', 'calendar', 'start', 'talk'].map(f => `<script>${asset(`page/${f}.js`)}</script>`).join('\n')}
+<script>${asset('helper/guide.js')}
+window.makeGuide = makeGuide;</script>
+<script>${asset('page/accounts.js')}</script>
 <script>${linkRoutingJs(personal).replaceAll('</', '<\\/')}</script>
 </body>
 </html>`, texters);
