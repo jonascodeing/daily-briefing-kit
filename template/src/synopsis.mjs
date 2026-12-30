@@ -15,12 +15,17 @@ export const LONGEST = 220;
 
 const short = (t, n) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '').trimEnd() || t.slice(0, n)}…` : t);
 
-/** The words of one message, without what it quotes, on one line. */
-export function opening(raw, n = 400) {
+/** The words of one message, without what it quotes. */
+function ownWords(raw) {
   const text = unescapeHtml(raw).replace(/&(?:nbsp|zwnj|zwj|shy|#8199|#847);/g, ' ').replace(UNSEEN, '');
   const own = text.split(/\n\s*(?:-{2,}\s*(?:original|forwarded) message|_{10,}\s*\n|from: [^\n]+\n)|\bOn [^\n]{6,120}(?:\n[^\n]{0,80})?\bwrote:/i)[0]
     .split('\n').filter(l => !/^\s*>/.test(l)).join('\n');
-  const line = (own.trim() ? own : text).replace(/[<([]?https?:\/\/[^\s>)\]]+[>)\]]?/g, ' ').replace(/[\s|]+/g, ' ').trim();
+  return own.trim() ? own : text;
+}
+
+/** The same on one line, and no longer than `n`. */
+export function opening(raw, n = 400) {
+  const line = ownWords(raw).replace(/[<([]?https?:\/\/[^\s>)\]]+[>)\]]?/g, ' ').replace(/[\s|]+/g, ' ').trim();
   return short(line, n);
 }
 
@@ -30,6 +35,17 @@ const words = m => m.body || m.snippet;
 /** The last messages of a conversation, to read on the page: [who, or 0 for {{NAME}}; when; words]. */
 export function lastMessages(c, nameOf, { most = 6, n = 420 } = {}) {
   return real(c).slice(-most).map(m => [m.fromMe ? 0 : nameOf(m.from), m.internalDate || 0, opening(words(m), n)]).filter(m => m[2]);
+}
+
+/**
+ * The last messages of a conversation, to read as they were written: [who, or 0 for {{NAME}}; when;
+ * words; 1 if there is more of it in the mailbox]. Long addresses of links are left out: those are for the mailbox.
+ */
+export function wholeMessages(c, nameOf, { most = 6, n = 6000 } = {}) {
+  return real(c).slice(-most).map(m => {
+    const all = ownWords(words(m)).replace(/\r/g, '').replace(/[<([]https?:\/\/[^\s>)\]]+[>)\]]/g, '').replace(/https?:\/\/([^\s/]+)\/\S{40,}/g, '$1/…').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), said = all.length > n ? `${all.slice(0, n).replace(/\s+\S*$/, '')}…` : all;
+    return [m.fromMe ? 0 : nameOf(m.from), m.internalDate || 0, said, m.body && said === all ? 0 : 1];
+  }).filter(m => m[2]);
 }
 
 /** What Gmail would show, a little better. */

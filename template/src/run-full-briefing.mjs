@@ -1082,7 +1082,7 @@ const briefing = {
     imessage: imessageSection,
     // Who texted without being in Contacts, for the question on the page.
     texters: texterList(names),
-    mail: { buckets: mail.buckets, rows: mail.rows, older: mail.older, named: mail.named, past: mail.memory.past }
+    mail: { buckets: mail.buckets, rows: mail.rows, older: mail.older, named: mail.named, whole: mail.whole, past: mail.memory.past }
   },
   // What the page was told so far, for as long as its own store has not answered.
   choices: { ...choices.docs, names: { map: Object.fromEntries(Object.entries(names).filter(([, e]) => e.you).map(([k, e]) => [k, e.you])) }, buckets: { list: mail.buckets } },

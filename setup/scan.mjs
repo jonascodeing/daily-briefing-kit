@@ -8,7 +8,7 @@
  * It plays whole mornings with invented mail: busy, empty, odd and broken ones, in several
  * places of the world. It then opens each page in a browser as a phone and a computer would,
  * reads it for nonsense, presses the buttons, and keeps an invented calendar on it. And it goes
- * through the setup, pressing at random, and clicks emails with the add-on for Chrome. One line for each thing it finds, with
+ * through the setup, pressing at random. One line for each thing it finds, with
  * the way to repeat it. Without a browser it checks the rest and says so.
  */
 import fs from 'node:fs';
@@ -23,7 +23,6 @@ import { maker } from './new-person.mjs';
 import { tryCalendar } from './try-calendar.mjs';
 import { tryTasks } from './try-tasks.mjs';
 import { trySetup } from './try-setup.mjs';
-import { tryGmailTab } from './try-gmail-tab.mjs';
 
 const args = process.argv.slice(2), keepAt = args.indexOf('--keep'), keep = keepAt >= 0 ? path.resolve(args.splice(keepAt, 2)[1]) : '';
 const SELF = fileURLToPath(import.meta.url);
@@ -58,7 +57,8 @@ const chose = (m, id) => (m.who.sources || ['mail', 'calendar']).includes(id);
 function about(shop, mail) {
   const links = JSON.parse(shop.read('thread-links.json')), nameOf = t => t && links.find(l => l.threadIds.includes(t.id))?.names[0];
   const talks = mail.filter(t => ['people', 'work'].includes(t.kind)), keys = [talks.find(t => t.messages.length === 1), talks.find(t => t.messages.length === 2)].map(nameOf);
-  return STORIES.map((s, i) => ({ ...s, conversationKeys: keys[i] ? [keys[i]] : [] }));
+  const refs = Object.values(JSON.parse(shop.read('refs.json')).refs), wrote = key => refs.findLast(r => r.kind === 'email' && r.thread === key && !r.fromMe)?.ref;
+  return STORIES.map((s, i) => ({ ...s, conversationKeys: keys[i] ? [keys[i]] : [], ...(wrote(keys[i]) && { sources: { development: [wrote(keys[i])] } }) }));
 }
 
 /** One morning from the first script to the page, then the next run on top of it. */
@@ -203,6 +203,16 @@ async function look(browser, m, html, n) {
         const after = await seen();
         if (after.parts !== before.parts || after.says) throw new Error(`not everything comes back: ${after.parts} of ${before.parts}`);
       });
+      if (chose(m, 'mail')) await press('reading the email a story is about', async () => {
+        const body = page.locator('.story').filter({ has: page.locator('a[data-mail]') }).first(), link = body.locator('a[data-mail]').first(); if (!await link.count()) { if (/ordinary|busy/.test(name)) throw new Error('no story has an email to read'); return; }
+        const was = page.url(), tabs = ctx.pages().length;
+        await body.locator('.line').click(); await link.click();
+        if (!await page.locator('#mail-sheet').isVisible() || (await page.locator('#mail-sheet-words').innerText()).length < 20) throw new Error('it does not open on the page');
+        if (ctx.pages().length !== tabs || page.url() !== was) throw new Error('it leaves the page');
+        if (await page.getAttribute('#mail-sheet-open', 'href') !== await link.getAttribute('href')) throw new Error('its button opens something else');
+        await check('the email of a story'); await page.click('#mail-sheet-close'); if (await page.locator('#mail-sheet').isVisible()) throw new Error('it does not close');
+        await body.locator('.line').click();
+      });
       await press('a story follows its mail to another bucket', async () => {
         const story = page.locator('.story[data-in^="s"]').first(); if (!await story.count()) return;
         const k = (await story.getAttribute('data-in')).split(' ')[0], was = await story.evaluate(s => s.buckets[0]);
@@ -296,11 +306,7 @@ async function look(browser, m, html, n) {
 if (only >= 0) {
   let browser = null;
   try { browser = await createRequire(import.meta.url)('playwright').chromium.launch(); } catch { console.log('NOTE   No browser here, so the pages are built but not opened.'); }
-  // After the last morning come the add-on for Chrome, which needs a browser of its own, and the setup.
-  if (only === MORNINGS.length + 1) {
-    if (browser) { await browser.close(); await tryGmailTab({ chromium: createRequire(import.meta.url)('playwright').chromium, find }); if (!found.length) console.log('OK     the add-on for one Gmail tab'); }
-    process.exit(found.length ? 1 : 0);
-  }
+  // After the last morning comes the setup.
   if (only === MORNINGS.length) { if (browser) await trySetup({ browser, find, seed }); await browser?.close(); if (browser && !found.length) console.log('OK     the setup, pressed at random'); process.exit(found.length ? 1 : 0); }
   const m = MORNINGS[only], pages = play(m);
   for (const [i, html] of pages.entries()) if (browser && found.length < 20) try { await look(browser, m, html, i + 1); } catch (err) { find(m.name, `the look at the page stopped: ${err.stack}`); }
@@ -310,7 +316,7 @@ if (only >= 0) {
 }
 
 console.log(`Looking for bugs with invented mail number ${seed}.`);
-const waiting = [MORNINGS.length, MORNINGS.length + 1, ...MORNINGS.keys()], notes = new Set();
+const waiting = [MORNINGS.length, ...MORNINGS.keys()], notes = new Set();
 let bad = 0;
 const lane = async () => {
   for (let i; (i = waiting.shift()) !== undefined;) await new Promise(done => {
@@ -321,7 +327,7 @@ const lane = async () => {
       const lines = said.trim().split('\n').filter(l => (l.startsWith('NOTE') ? !notes.has(l) && notes.add(l) : l));
       const finds = lines.filter(l => l.startsWith('FOUND')).length;
       bad += finds || (code ? 1 : 0);
-      console.log(lines.join('\n') || `FOUND  ${MORNINGS[i]?.name || (i > MORNINGS.length ? 'the add-on for one Gmail tab' : 'the setup')}: the scan itself stopped`);
+      console.log(lines.join('\n') || `FOUND  ${MORNINGS[i]?.name || 'the setup'}: the scan itself stopped`);
       done();
     });
   });

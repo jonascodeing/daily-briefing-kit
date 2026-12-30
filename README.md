@@ -129,18 +129,6 @@ press for it. The runs stay locked to reading. There is no connector for Apple C
 account is added to the iPhone or Mac instead, as the page's Settings explain. `setup/practice-calendar.mjs`
 is an invented calendar for the scan and for demos, and `setup/try-calendar.mjs` uses it as a person would.
 
-## Emails in the Gmail tab that is open
-
-A page may not look for other tabs, so every link in the briefing opens a new one. `setup/gmail-tab/` is a small add-on for Chrome
-that puts this right: it shows an email clicked in the briefing in the Gmail tab of the same account that is open already, and closes the new one. If there is
-none, the new tab stays. It works too when the briefing is open in the Claude app, if Chrome is the computer's usual browser.
-It sees the address and title of Gmail tabs, reads no mail, and its manifest forbids it to reach any site. It works in the Chrome profile it was added to:
-someone with a profile for each account adds it to each, and a link opens in the profile that was used last. Only the form of link that
-`template/src/home-account.mjs` makes is recognised, so whoever changes that changes `setup/gmail-tab/links.js` in the same step.
-
-It is added by hand: `chrome://extensions`, **Developer mode**, **Load unpacked**, and the folder, which has to stay where it is. An update of the
-kit does not reach it. `setup/gmail-tab.test.mjs` has the hard cases, and the scan clicks through it with a stand-in for Gmail (`setup/try-gmail-tab.mjs`).
-
 ## When someone wants something changed
 
 Most of it they change on their page. For the rest, such as the time zone, their name or their texts, they say it at

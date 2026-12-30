@@ -434,6 +434,12 @@ dialog::backdrop { background: var(--cream); }
 .mail-open { flex-basis: 100%; display: flex; flex-direction: column; gap: 10px; padding: 6px 0 8px; }
 .mail-said { max-width: 760px; padding: 10px 14px; border-radius: 6px; background: #fff; }
 .mail-said.me { margin-left: clamp(16px, 6vw, 60px); background: var(--action); }
+#mail-sheet { width: min(720px, 100%); }
+#mail-sheet-words { display: grid; gap: 10px; }
+#mail-sheet-words h3 { margin-top: 10px; font-size: 15px; font-weight: 700; color: var(--label); }
+#mail-sheet-words .mail-said { overflow-wrap: anywhere; }
+#mail-sheet-words .mail-said p:nth-child(2) { white-space: pre-line; }
+#mail-sheet-open { display: inline-flex; align-items: center; text-decoration: none; }
 .waits { padding: 1px 8px; font-size: 14px; background: var(--gold); }
 .mail-to { position: relative; }
 .mail-to select { max-width: 210px; height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; }
@@ -739,7 +745,7 @@ dialog.sheet::backdrop { background: rgb(47 58 36 / .5); }
 .account-go-p { margin: 0; text-align: center; }
 .account-go { min-height: 48px; padding: 0 24px; font-size: 16px; }
 #account-sheet { width: min(620px, 100%); }
-#account-sheet .sheet-do { position: sticky; bottom: -24px; z-index: 2; margin: 0 calc(-1 * clamp(18px, 4vw, 28px)) -24px; padding: 10px clamp(18px, 4vw, 28px) 18px; background: var(--cream); border-top: 1px solid var(--hair); }
+#account-sheet .sheet-do, #mail-sheet .sheet-do { position: sticky; bottom: -24px; z-index: 2; margin: 0 calc(-1 * clamp(18px, 4vw, 28px)) -24px; padding: 10px clamp(18px, 4vw, 28px) 18px; background: var(--cream); border-top: 1px solid var(--hair); }
 #account-sheet .sheet-do .saved { flex-basis: 100%; min-height: 0; margin: 0; color: #94472F; }
 #account-sheet .sheet-do .saved:empty { display: none; }
 #account-sheet .g .g-ctl button, #account-sheet .g .g-text summary { color: var(--link); }

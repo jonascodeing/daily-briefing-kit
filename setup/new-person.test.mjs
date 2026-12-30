@@ -89,6 +89,14 @@ for (const { person, threePm } of people) {
     const again = r.updateSort.split('# Conversations that need their line')[1];
     has(again, /Fence quote/); hasNot(again, /Seed order/);
   });
+  ok('the email a story is about can be read on the page, as it was written, and in the mailbox', () => {
+    const { whole } = JSON.parse(r.page.match(/id="briefing-data">([\s\S]*?)<\/script>/)[1]);
+    const [, k, href] = r.page.match(/<a data-mail="(\w+)" href="([^"]+)" target="_blank" rel="noopener">Email from Joan Reyes/);
+    assert.strictEqual(whole[k][0], 'Fence quote');
+    assert.deepStrictEqual([whole[k][1].length, whole[k][1][0][0], whole[k][1][0][3]], [1, 'Joan Reyes', 0]);
+    has(whole[k][1][0][2], /^Hi [^\n]+,\n\nThe fence comes to \$1,250\.[^\n]+\n\nJoan$/);
+    has(href, /^https:\/\/(?:mail|accounts)\.google\.com\//);
+  });
   ok('a story is closed at first and says what it is about', () => {
     has(r.page, /<button type="button" class="toggle" aria-expanded="false" aria-controls="[\w-]+"[^>]*>Fence quote<\/button>/);
     has(r.page, /<p class="synopsis">Joan quoted \$1,250 for the fence\.<\/p><p class="next">To do: Tell Joan yes or no/);
