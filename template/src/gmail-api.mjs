@@ -147,6 +147,8 @@ export function normalizeConnectorMessage(m, defaultAccount = '') {
     replyTo: m.replyTo || '',
     body: visibleText(m.body || m.plaintextBody || ''),
     attachments: (m.attachments || []).map(a => a.filename || a.name || '').filter(Boolean),
+    // How to get at them (attached.mjs): by the id of this message, or as a file that a helper sent.
+    attached: (m.attachments || []).map(a => ({ name: a.filename || a.name || '', account: (m.sourceAccount || defaultAccount || '').toLowerCase(), message: m.id || m.gmailMessageId || '', ...(a.size && { size: a.size }), ...(a.file && { file: a.file }), ...(m.uri && { uri: m.uri }) })).filter(a => a.name),
     ...(m.link && { openAt: m.link }), ...(m.uri && { uri: m.uri }), ...(m.live && { live: true }), ...(m.files && { files: m.files }),
     links: linksInMail({ html: m.htmlBody || '', text: m.body || m.plaintextBody || '', from: m.from || m.sender || '' })
   };

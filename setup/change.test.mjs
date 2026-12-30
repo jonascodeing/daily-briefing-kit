@@ -58,6 +58,14 @@ test('a detail is changed by asking, without a button', () => {
   assert.match(p.file('CLAUDE.md'), /^# Mary's daily briefing/);
 });
 
+test('an older lock is renewed when they ask for it, and nothing else', () => {
+  const p = person({}, at => { const f = path.join(at, '.claude/guard.mjs'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replaceAll('download_gmail_attachment', 'x')); }), before = p.person();
+  assert.match(p.run('look', { sources: maria.sources }).said, /^WOULD CHANGE[^\n]*\n- The lock is brought up to date\.\n$/);
+  assert.match(p.run('save', { sources: maria.sources }).said, /^SAVED/);
+  assert.match(p.file('.claude/guard.mjs'), /download_gmail_attachment/); assert.deepEqual(p.person(), before);
+  assert.match(p.run('save', { sources: maria.sources }).said, /^NOTHING TO CHANGE/);
+});
+
 test('what is new to be read is told in full before anything happens', () => {
   const p = person(), told = p.run('look', { sources: ['mail', 'drive', 'texts'] }).said;
   assert.match(told, /- NEW, is read from now on: Google Drive\. The names of files .* It never changes, shares, moves or deletes a file\./);

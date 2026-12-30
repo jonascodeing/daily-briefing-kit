@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { branchOf } from '../mailboxes.mjs';
 
-const WHAT = { mail: 'the mail of the last two weeks, received and sent', calendar: 'the main calendar of this account, for the next month', drive: 'the names of the files that were changed in the last week' };
+const WHAT = { mail: 'the mail of the last two weeks, received and sent, with the files attached to it', calendar: 'the main calendar of this account, for the next month', drive: 'the names of the files that were changed in the last week' };
 
 export function helperText({ email, reads = ['mail'] }, repository) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository || '')) throw new Error('This has to run in their own repository on GitHub.');
@@ -11,5 +11,6 @@ export function helperText({ email, reads = ['mail'] }, repository) {
     .replace(/^\/\/#(\w+)\n([\s\S]*?)^\/\/#end\n/gm, (all, what, part) => (reads.includes(what) ? part.replace(/^\n/, '') : ''))
     .replace(/^ {4}\/\/#(\w+)\n([\s\S]*?)^ {4}\/\/#end\n/gm, (all, what, part) => (reads.includes(what) ? part : ''))
     .replaceAll('__EMAIL__', () => email.toLowerCase().replace(/'/g, '\\x27')).replaceAll('__REPOSITORY__', repository).replaceAll('__BRANCH__', branchOf(email))
+    .replace('__FILES__', reads.includes('mail') ? ' Attached files are sent once each. Those over 10 MB stay\n *      where they are, and so does advertising.' : '')
     .replace('__WHAT__', reads.map(r => WHAT[r]).filter(Boolean).join(';\n *      '));
 }

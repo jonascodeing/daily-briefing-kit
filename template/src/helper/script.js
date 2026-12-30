@@ -10,7 +10,7 @@ var KEY = 'PASTE THE KEY HERE';
  *      read. If not, it takes away what it sent before, switches itself off and stops.
  *   2. It reads __WHAT__.
  *   3. It scrambles that with the briefing's own key and puts it in that folder, in place of what
- *      was there before.
+ *      was there before.__FILES__
  * It talks to that one folder and to nobody else. It never sends, changes or deletes a mail.
  */
 var ACCOUNT = '__EMAIL__', FOLDER = '__REPOSITORY__', PLACE = '__BRANCH__', FILE = 'account.enc';
@@ -35,9 +35,9 @@ function send() {
     var mine = (briefing.accounts || []).filter(function (a) { return a.email.toLowerCase() === ACCOUNT && a.through === 'helper' && (a.reads || ['mail']).length; })[0];
     if (!mine) { stop(); return false; }
     var began = Date.now(), wants = (mine.reads || ['mail']).filter(function (w) { return briefing.sources.indexOf(w) >= 0; }), before = lastTime(briefing.memoryKey);
-    var data = { version: 1, email: ACCOUNT, exportedAt: new Date(began).toISOString(), complete: true, threads: [] };
+    var data = { version: 2, email: ACCOUNT, exportedAt: new Date(began).toISOString(), complete: true, threads: [] };
     //#mail
-    if (wants.indexOf('mail') >= 0) readMail(data, before, began);
+    if (wants.indexOf('mail') >= 0) readMail(data, before.data, began);
     //#end
     //#calendar
     if (wants.indexOf('calendar') >= 0) data.events = readCalendar(began);
@@ -45,10 +45,17 @@ function send() {
     //#drive
     if (wants.indexOf('drive') >= 0) data.files = readFiles(began);
     //#end
-    put(seal(JSON.stringify(data), briefing.memoryKey));
+    var main = keep(seal(JSON.stringify(data), briefing.memoryKey)), files = [], more = false;
+    //#mail
+    files = wanted(data).filter(function (f) { return before.files[f.name]; }).map(function (f) { return { name: f.name, sha: before.files[f.name] }; });
+    //#end
+    put(main, files); // the mail first, so that it arrives even if a file cannot be taken
+    //#mail
+    more = sendFiles(data, files, main, briefing.memoryKey, began);
+    //#end
     // A full mailbox takes longer than Google allows at once, so it goes on in a minute.
     clearClock('goOn');
-    if (!data.complete) ScriptApp.newTrigger('goOn').timeBased().after(60000).create();
+    if (!data.complete || more) ScriptApp.newTrigger('goOn').timeBased().after(60000).create();
     return data.threads.reduce(function (n, t) { return n + t.messages.length; }, 0);
   } finally { lock.releaseLock(); }
 }
@@ -107,8 +114,46 @@ function one(m, thread, me, kind) {
     id: m.getId(), threadId: thread, from: from, to: m.getTo(), cc: m.getCc(), replyTo: m.getReplyTo(), subject: m.getSubject(), date: m.getDate().toISOString(),
     messageId: header(m, 'Message-ID') || header(m, 'Message-Id'), inReplyTo: header(m, 'In-Reply-To'), references: header(m, 'References'),
     snippet: words.replace(/\s+/g, ' ').trim().slice(0, 200), body: words.slice(0, 8000), labelIds: labels,
-    attachments: m.getAttachments({ includeInlineImages: false, includeAttachments: true }).map(function (a) { return { filename: a.getName() }; })
+    attachments: attached(m).map(function (a, i) {
+      var name = String(a.getName() || ''), size = a.getSize(), file = { filename: name, type: a.getContentType(), size: size };
+      // Only what the briefing can read, and no advertising, logos or pictures in a signature.
+      if (kind !== 'CATEGORY_PROMOTIONS' && kind !== 'CATEGORY_SOCIAL' && size <= MOST && Date.now() - m.getDate().getTime() < 15 * 86400000 &&
+        (/\.(pdf|docx|xlsx|pptx|csv|tsv|txt|md|html?)$/i.test(name) || (/\.(png|jpe?g|gif|webp)$/i.test(name) && size > 30000 && !/^(image\d|img-|logo|icon|outlook-)/i.test(name)))) file.file = nameOf(m.getId(), i);
+      return file;
+    })
   };
+}
+function attached(m) { return m.getAttachments({ includeInlineImages: false, includeAttachments: true }); }
+/** What a file is called in the folder. It does not say what is in it. */
+function nameOf(id, i) { return 'f-' + Array.prototype.map.call(new MATH.Sha().add(letters(id + ':' + i)).end().slice(0, 10), function (b) { return (b + 256).toString(16).slice(1); }).join(''); }
+
+/** A file may have 10 MB, and all of them together 60, the newest first: much more is too slow to scramble here. */
+var MOST = 10000000, TOGETHER = 60000000;
+function wanted(data) {
+  var out = [], room = TOGETHER;
+  data.threads.forEach(function (t) { t.messages.forEach(function (m) { m.attachments.forEach(function (a, i) { if (a.file) out.push({ name: a.file, id: m.id, i: i, size: a.size, at: Date.parse(m.date) }); }); }); });
+  return out.sort(function (a, b) { return b.at - a.at; }).filter(function (f) { room -= f.size; return room >= 0; });
+}
+
+/** Sends the files that are not there yet, each once. Returns whether some are left for the next minute. */
+function sendFiles(data, files, main, password, began) {
+  var notes = PropertiesService.getScriptProperties(), leave = JSON.parse(notes.getProperty('leave') || '[]'), stuck = notes.getProperty('trying'), there = {}, fresh = 0, more = false, broken = false;
+  var leaveOut = function (name) { leave = leave.concat(name).slice(-100); notes.setProperty('leave', JSON.stringify(leave)); };
+  // The last time ended in the middle of this one, so it is left out from now on.
+  if (stuck) { leaveOut(stuck); notes.deleteProperty('trying'); }
+  files.forEach(function (f) { there[f.name] = true; });
+  wanted(data).forEach(function (f) {
+    if (broken || there[f.name] || leave.indexOf(f.name) >= 0) return;
+    if (Date.now() - began > 210000) { more = true; return; }
+    notes.setProperty('trying', f.name);
+    var hidden = null;
+    try { hidden = scramble(unsigned(attached(GmailApp.getMessageById(f.id))[f.i].getBytes()), password); } catch (e) { leaveOut(f.name); }
+    // If GitHub does not take it, the rest waits for the next hour.
+    if (hidden) try { files.push({ name: f.name, sha: keep(hidden) }); there[f.name] = true; fresh++; } catch (e) { broken = true; }
+    notes.deleteProperty('trying');
+  });
+  if (fresh) put(main, files);
+  return more;
 }
 function header(m, name) { try { return String(m.getHeader(name) || ''); } catch (e) { return ''; } }
 //#end
@@ -151,23 +196,27 @@ function github(method, path, body, raw) {
   }
 }
 
+function keep(bytes) { return JSON.parse(github('post', '/git/blobs', { content: Utilities.base64Encode(signed(bytes)), encoding: 'base64' })).sha; }
 /** One version without a past, so that older mail does not pile up there. */
-function put(bytes) {
-  var blob = JSON.parse(github('post', '/git/blobs', { content: Utilities.base64Encode(signed(bytes)), encoding: 'base64' })).sha;
-  var tree = JSON.parse(github('post', '/git/trees', { tree: [{ path: FILE, mode: '100644', type: 'blob', sha: blob }] })).sha;
+function put(main, files) {
+  var tree = JSON.parse(github('post', '/git/trees', { tree: [{ name: FILE, sha: main }].concat(files).map(function (f) { return { path: f.name, mode: '100644', type: 'blob', sha: f.sha }; }) })).sha;
   var commit = JSON.parse(github('post', '/git/commits', { message: 'Scrambled', tree: tree, parents: [] })).sha;
   if (github('get', '/git/ref/heads/' + PLACE, null, 'maybe') === null) github('post', '/git/refs', { ref: 'refs/heads/' + PLACE, sha: commit });
   else github('patch', '/git/refs/heads/' + PLACE, { sha: commit, force: true });
 }
 
-/** What was sent an hour ago, so that only new mail has to be read. Null if there is nothing or it cannot be opened. */
+/** What was sent an hour ago, so that only what is new has to be read. `data` is null if there is nothing, or it cannot be opened, or an older text sent it. */
 function lastTime(password) {
+  var had = { data: null, files: {} };
   try {
     var tree = github('get', '/git/trees/' + PLACE, null, 'maybe');
-    if (tree === null) return null;
-    var got = JSON.parse(github('get', '/git/blobs/' + JSON.parse(tree).tree[0].sha));
-    return JSON.parse(open(unsigned(Utilities.base64Decode(got.content.replace(/\s/g, ''))), password));
-  } catch (e) { return null; }
+    if (tree === null) return had;
+    var there = {};
+    JSON.parse(tree).tree.forEach(function (f) { there[f.path] = f.sha; });
+    var got = JSON.parse(github('get', '/git/blobs/' + there[FILE])), data = JSON.parse(open(unsigned(Utilities.base64Decode(got.content.replace(/\s/g, ''))), password));
+    if (data.version >= 2) had = { data: data, files: there }; // files sealed with this same key
+  } catch (e) { /* then everything is read anew */ }
+  return had;
 }
 
 // ── scrambling: AES-256-GCM with a key made by PBKDF2, as the rest of the briefing does it ──
@@ -178,10 +227,12 @@ function letters(s) { return unsigned(Utilities.newBlob(s).getBytes()); }
 /** Chance, from Google's own random ids. */
 function chance(n) { var s = ''; for (var i = 0; i < 4; i++) s += Utilities.getUuid(); return new MATH.Sha().add(letters(s)).end().slice(0, n); }
 
-function seal(text, password) {
-  var salt = chance(16), iv = chance(12), words = unsigned(Utilities.gzip(Utilities.newBlob(text, 'application/json')).getBytes());
-  var hidden = MATH.gcm(MATH.pbkdf2(letters(password), salt), iv, words, true);
-  return join(letters('BAS1'), salt, iv, hidden.data, hidden.tag);
+function seal(text, password) { return scramble(unsigned(Utilities.gzip(Utilities.newBlob(text, 'application/json')).getBytes()), password); }
+var LOCK = null; // made once each time, because it takes a moment. Every file gets a new start (iv) of its own.
+function scramble(bytes, password) {
+  if (!LOCK) { LOCK = { salt: chance(16) }; LOCK.key = MATH.pbkdf2(letters(password), LOCK.salt); }
+  var iv = chance(12), hidden = MATH.gcm(LOCK.key, iv, bytes, true);
+  return join(letters('BAS1'), LOCK.salt, iv, hidden.data, hidden.tag);
 }
 function open(all, password) {
   var end = all.length - 16, out = MATH.gcm(MATH.pbkdf2(letters(password), all.slice(4, 20)), all.slice(20, 32), all.slice(32, end), false);

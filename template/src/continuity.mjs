@@ -415,6 +415,8 @@ function mergeCluster(cluster) {
     inReplyTo: rep.inReplyTo || cluster.find(m => m.inReplyTo)?.inReplyTo || '',
     body: rep.body || cluster.find(m => m.body)?.body || '',
     attachments: rep.attachments?.length ? rep.attachments : (cluster.find(m => m.attachments?.length)?.attachments || []),
+    // The same mail in two mailboxes: from the one that has sent its files, or else from the first that names any.
+    attached: (cluster.find(m => m.attached?.some(a => a.file)) || cluster.find(m => m.attached?.length))?.attached || [],
     files: rep.files?.length ? rep.files : (cluster.find(m => m.files?.length)?.files || []),
     // The copy read through the connector has the words only, so its links have no names.
     links: [...cluster].map(m => m.links || []).sort((a, b) => b.filter(l => l.title).length - a.filter(l => l.title).length || b.length - a.length)[0] || [],

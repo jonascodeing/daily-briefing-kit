@@ -49,7 +49,9 @@ export function encryptState(state, password = statePassword(), { compress = fal
   return Buffer.concat([MAGIC, salt, iv, ct, cipher.getAuthTag()]);
 }
 
-export function decryptState(buf, password = statePassword(), label = STATE_FILE) {
+const keys = new Map(); // the files of one account share a salt, and making a key takes a moment
+/** What was sealed, as it was before. */
+export function unseal(buf, password = statePassword(), label = STATE_FILE) {
   if (!Buffer.isBuffer(buf) || buf.length < 48 || !buf.subarray(0, 4).equals(MAGIC)) {
     throw new Error(`${label} is not a valid BAS1 blob`);
   }
@@ -57,9 +59,15 @@ export function decryptState(buf, password = statePassword(), label = STATE_FILE
   const iv = buf.subarray(20, 32);
   const tag = buf.subarray(buf.length - 16);
   const ct = buf.subarray(32, buf.length - 16);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', deriveKey(password, salt), iv);
+  const which = `${password} ${salt.toString('hex')}`;
+  if (!keys.has(which)) keys.set(which, deriveKey(password, salt));
+  const decipher = crypto.createDecipheriv('aes-256-gcm', keys.get(which), iv);
   decipher.setAuthTag(tag);
-  const plain = Buffer.concat([decipher.update(ct), decipher.final()]);
+  return Buffer.concat([decipher.update(ct), decipher.final()]);
+}
+
+export function decryptState(buf, password = statePassword(), label = STATE_FILE) {
+  const plain = unseal(buf, password, label);
   return JSON.parse((plain[0] === 0x1f && plain[1] === 0x8b ? gunzipSync(plain) : plain).toString('utf8'));
 }
 
