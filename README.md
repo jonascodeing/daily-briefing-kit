@@ -13,6 +13,18 @@ Send them the setup page. It asks two questions, shows their own steps in moving
 the rest and tests it. The task is `setup/HANDOVER.md`. `npm run page` builds `setup/START.md`, which that message points to,
 and the page as `dist/setup-page.html`; that one is published as a Claude artifact.
 
+There are two ways, and the page offers the first one on a computer:
+
+- **With the Claude app** (`way: 'app'`). The page opens the app with `setup/MESSAGE-BESIDE.md`, through a `claude://code/new?q=` link, and copies the
+  message too, because a page like this may not open an app in every browser. That Claude runs on the person's own computer and follows `setup/BESIDE.md` (built as
+  `setup/START-BESIDE.md`): it opens each page in the app's own browser, beside the chat, and presses what leads on. Signing in, giving access and every
+  password stay with the person. Then it opens claude.ai/code there with the same `MESSAGE.md` as below, and helps with what that one asks for. The work itself stays in the cloud: a
+  usual computer has neither git nor Node, and the morning run is there anyway. On a Mac it also runs `install.sh` for the texts, with `BRIEFING_BY=claude`.
+- **In the browser.** The person goes through the pages with moving pictures and opens claude.ai/code with `MESSAGE.md`. Also for a phone.
+
+`npm run page -- --trial BRANCH` makes `dist/setup-page-trial.html`, which leads to the instructions on a pushed branch: to try the setup before it is on `main`.
+Nothing here can play the app itself, so try a change to `BESIDE.md` once on a real Mac or Windows computer.
+
 ## Changing it
 
 - `template/`: the scripts, prompts and page every copy gets. `{{NAME}}`, `{{EMAIL}}` and the

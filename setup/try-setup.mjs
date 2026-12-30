@@ -12,7 +12,7 @@ import { copyFor } from './new-person.mjs';
 
 const SAVED = 'briefing-setup-2';
 /** What a browser may have kept from an earlier visit: whole, half, or damaged. */
-const EARLIER = [undefined, '{', 'null', '{"computer":"mac","at":2}', '{"computer":"toString","plan":"personal","reads":["mail"],"at":9}', '{"computer":"windows","plan":"business","reads":["texts","mail"],"many":99,"at":2}', '{"computer":"mac","plan":"personal","reads":"mail","at":-1,"ok":[5,null]}'];
+const EARLIER = [undefined, '{', 'null', '{"computer":"mac","at":2}', '{"computer":"toString","plan":"personal","reads":["mail"],"at":9}', '{"computer":"windows","plan":"business","reads":["texts","mail"],"many":99,"at":2}', '{"computer":"mac","plan":"personal","reads":"mail","at":-1,"ok":[5,null]}', '{"computer":"mac","plan":"personal","way":"browser","reads":["mail","texts"],"at":2}', '{"computer":"windows","plan":"personal","way":"__proto__","reads":["mail"],"at":2}'];
 const VIEWS = [{ width: 1100, height: 820 }, { width: 375, height: 667 }, { width: 320, height: 568 }];
 const dice = seed => { let x = seed * 7919 + 13; return n => { x = (x * 1103515245 + 12345) & 0x7fffffff; return (x >> 8) % n; }; };
 
@@ -27,7 +27,7 @@ const wrongHere = () => {
   if (/undefined|NaN|\[object/.test(screen.innerText)) out.push('odd words on the screen');
   if (at === 'Question 1 of 2' && next.disabled !== !(screen.querySelector('[name=computer]:checked') && screen.querySelector('[name=plan]:checked'))) out.push('Continue does not fit the first answers');
   if (at === 'Question 2 of 2' && next.disabled === [...screen.querySelectorAll('.all input')].some(i => i.checked)) out.push('Continue does not fit what may be read');
-  if (at === 'Your steps') { const short = screen.querySelector('.short').innerText; if (/Windows/.test(short) && /Text messages/.test(short)) out.push('text messages with Windows'); if (screen.querySelectorAll('.mine > li:not(.part)').length < 3) out.push('hardly any steps'); }
+  if (at === 'Your steps') { const short = screen.querySelector('.short').innerText; if (/Windows/.test(short) && /Text messages/.test(short)) out.push('text messages with Windows'); if (screen.querySelectorAll('.mine > li:not(.part)').length < 2) out.push('hardly any steps'); if (screen.querySelectorAll('#way').length !== 1) out.push('no way to choose between the app and the browser'); }
   return out;
 };
 
@@ -73,6 +73,16 @@ async function questions({ browser, url, find, seed }) {
       if (training === false) await quiet.click();
       if (training === true && !await quiet.isChecked()) find(where, 'chats are not kept out of AI training from the start');
       await page.locator('.next').click(); await page.waitForTimeout(400);
+      // On a computer the app comes first. Its message must hold the same choices, and be copied in case the app does not open.
+      if (await page.locator('.mine > li').count() !== (plan === 'Business' ? 3 : 2)) find(where, 'with the app there are more steps than needed');
+      await page.locator('.mine summary', { hasText: 'Open the app and press send' }).click();
+      const app = await page.locator('#open').getAttribute('href'), beside = decodeURIComponent(app.split('?q=')[1]);
+      if (!app.startsWith('claude://code/new?q=')) find(where, 'the button does not open the app');
+      for (const words of ['START-BESIDE.md', `My computer: ${computer}`, '(mail)', 'My time zone: ']) if (!beside.includes(words)) find(where, `the message for the app does not say "${words}"`);
+      await page.evaluate(() => { const a = document.getElementById('open'); a.removeAttribute('href'); navigator.clipboard.writeText = async t => { window.copied = t; }; a.click(); });
+      if (await page.evaluate(() => window.copied) !== beside) find(where, 'the message for the app is not copied');
+      if (!await page.getByText('Nothing opened?').isVisible()) find(where, 'it does not say what to do if the app does not open');
+      await page.locator('#way').click(); await page.waitForTimeout(400);
       if (await page.locator('.mine summary', { hasText: 'out of AI training' }).count() !== (training ? 1 : 0)) find(where, 'the step about AI training does not fit the switch');
       await page.locator('.mine summary', { hasText: 'Open Claude and press send' }).click();
       const told = decodeURIComponent((await page.locator('#open').getAttribute('href')).split('prompt=')[1]);

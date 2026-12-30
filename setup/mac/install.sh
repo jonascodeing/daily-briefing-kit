@@ -6,6 +6,9 @@
 #                                       KIT is where this file comes from, VERSION the commit.
 #   install.sh --remove                 takes everything away again
 #
+# With BRIEFING_BY=claude, the Claude app on this Mac runs it for its owner (setup/BESIDE.md). Then it never
+# waits for a key. Where something has to be pressed it ends with a line "NEXT: ...", and run again it goes on there.
+#
 # It makes one folder, one small app and one hourly job, all in the person's own account, and
 # never asks for the Mac's password. What is read and sent is described in texts.py.
 #
@@ -25,8 +28,9 @@ GITHUB="[ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG
 
 say() { printf '\n%s\n' "$*"; }
 stop() { printf '\n%s\n\n' "$*" >&2; exit 1; }
-# The answers come from the person, also when this file itself was piped in.
-wait_for_return() { printf '\n%s ' "$1"; read -r _ < "${BRIEFING_TTY:-/dev/tty}" || stop "Please run this in the Terminal app."; }
+# The answers come from the person, also when this file itself was piped in. The second word is for Claude.
+by_claude() { [ "${BRIEFING_BY:-}" = claude ]; }
+wait_for_return() { by_claude && { printf '\nNEXT: %s\n' "$2"; exit 3; }; printf '\n%s ' "$1"; read -r _ < "${BRIEFING_TTY:-/dev/tty}" || stop "Please run this in the Terminal app."; }
 
 if [ "${1:-}" = "--remove" ]; then
   launchctl bootout "$MACHINE/$LABEL" 2>/dev/null
@@ -53,7 +57,7 @@ It takes about five minutes. You can close this window at any time and start aga
 if ! xcode-select -p >/dev/null 2>&1; then
   xcode-select --install >/dev/null 2>&1
   say "Step 1 of 4. A window from Apple asks to install \"command line developer tools\". Press Install and wait until it says it is done."
-  until xcode-select -p >/dev/null 2>&1; do wait_for_return "When it is done, press the Return key here."; done
+  until xcode-select -p >/dev/null 2>&1; do wait_for_return "When it is done, press the Return key here." tools; done
 fi
 /usr/bin/python3 -c 'import sqlite3' 2>/dev/null && /usr/bin/git --version >/dev/null 2>&1 || stop "Apple's tools do not work yet. Restart the Mac and run this line again."
 say "Step 1 of 4 is done: Apple's tools are here."
@@ -74,6 +78,14 @@ echo "$GITHUB" > known_hosts
 /usr/bin/git -C repo.git config remote.origin.url "${BRIEFING_URL:-ssh://git@ssh.github.com:443/$BRIEFING.git}"
 
 ask_for_key() {
+  if by_claude; then
+    say "Step 2 of 4. A page on GitHub gives this Mac a key to the briefing's folder, and to nothing else.
+   Address: https://github.com/$BRIEFING/settings/keys/new
+   Title: Briefing texts
+   Key: $(cat key.pub)
+   Tick: Allow write access"
+    wait_for_return "" key
+  fi
   pbcopy < key.pub
   open "https://github.com/$BRIEFING/settings/keys/new"
   say "Step 2 of 4. A GitHub page has opened. It gives this Mac a key to your briefing's folder, and to nothing else.
@@ -82,7 +94,7 @@ ask_for_key() {
    3. Tick the box \"Allow write access\".
    4. Press the green button \"Add key\".
 If the page says 404, sign in to GitHub first, with the account your briefing is in."
-  wait_for_return "When that is done, press the Return key here."
+  wait_for_return "When that is done, press the Return key here." key
 }
 until said="$(/usr/bin/git -C repo.git ls-remote -q origin HEAD 2>&1)"; do
   # Only a key that is missing is asked for. Anything else would open that page again and again.
@@ -128,6 +140,7 @@ try_it() {
 say "Trying it once. This can take a minute."
 try_it
 while [ -n "$why" ]; do
+  next=permission
   case "$why" in
     no-permission|silent)
       open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
@@ -138,17 +151,17 @@ while [ -n "$why" ]; do
    3. Make sure the switch beside it is on.
 This permission would allow reading every file on the Mac. The helper reads only Messages and Contacts." ;;
     key-reads-only)
-      open "https://github.com/$BRIEFING/settings/keys"
-      say "The key on GitHub may only read. Press Delete beside \"Briefing texts\" on the page that opened. Then we add it again, this time with the tick."
-      wait_for_return "When it is deleted, press the Return key here."; ask_for_key ;;
+      by_claude && echo "   Address: https://github.com/$BRIEFING/settings/keys" || open "https://github.com/$BRIEFING/settings/keys"
+      say "The key on GitHub may only read. Press Delete beside \"Briefing texts\" on that page. Then we add it again, this time with the tick."
+      wait_for_return "When it is deleted, press the Return key here." "delete key"; ask_for_key ;;
     key-refused) ask_for_key ;;
     no-messages) stop "Messages has never been used on this Mac. Open the Messages app, sign in, wait until your messages are there, and run this line again." ;;
     not-chosen) stop "Text messages are not switched on for your briefing yet. Tell Claude: read my text messages too. Then run this line again." ;;
     not-a-briefing) stop "Your briefing's folder on GitHub is not ready yet. Finish the setup with Claude first, then run this line again." ;;
-    offline) say "GitHub cannot be reached. Please check the internet connection." ;;
+    offline) next=internet; say "GitHub cannot be reached. Please check the internet connection." ;;
     *) stop "Something went wrong ($why). Tell Claude exactly that word." ;;
   esac
-  [[ "$why" = key-re* ]] || wait_for_return "When that is done, press the Return key here."
+  [[ "$why" = key-re* ]] || wait_for_return "When that is done, press the Return key here." "$next"
   say "Trying it again."
   try_it
 done
@@ -169,8 +182,8 @@ For the others your briefing would only show a phone number: the contacts of you
 A page has opened that shows with pictures how to switch them on. In short:
    1. In the window Internet Accounts, press iCloud. Do you keep your contacts in Google? Then press Google.
    2. Switch on Contacts."
-  wait_for_return "Wait a minute after that, then press the Return key here. You can also press it now and do this later."
-  try_it
+  # This can wait, so Claude carries on and helps with it afterwards.
+  by_claude || { wait_for_return "Wait a minute after that, then press the Return key here. You can also press it now and do this later."; try_it; }
 fi
 say "Step 4 of 4 is done: $(/usr/bin/python3 -c 'import json; print(json.load(open("last.json")).get("sent", 0))') messages of the last two days were sent, scrambled, to your own briefing.
 $(names says) It looks again every hour.

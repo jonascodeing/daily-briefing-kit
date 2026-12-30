@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { copyFor, maker } from './new-person.mjs';
-import { contactsPage, startText } from './page.mjs';
+import { contactsPage, besideText, startText } from './page.mjs';
 import { essentials, practise } from './practice.mjs';
 
 // Scripts are tried in a copy made for someone, since the template itself has blanks.
@@ -171,7 +171,7 @@ ok('it says who owns it, in the kit and in each copy, and leaves the lettering t
 });
 ok('the text the setup button opens is the present one', () => {
   hasNot(startText(), /\{\{/);
-  if (fs.existsSync(file('START.md'))) assert.ok(fs.readFileSync(file('START.md'), 'utf8') === startText(), 'setup/START.md is old: npm run page, and commit it');
+  if (fs.existsSync(file('START.md'))) assert.ok(fs.readFileSync(file('START.md'), 'utf8') === startText() && fs.readFileSync(file('START-BESIDE.md'), 'utf8') === besideText(), 'setup/START.md or START-BESIDE.md is old: npm run page, and commit it');
   assert.ok(fs.readFileSync(file('mac/contacts.html'), 'utf8') === contactsPage(), 'setup/mac/contacts.html is old: npm run page, and commit it');
 });
 assert.throws(() => copyFor('/nowhere', { name: '$&', email: 'a@b.example', timezone: 'America/Chicago' }), /starts with a letter/);

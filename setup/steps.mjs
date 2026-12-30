@@ -5,7 +5,8 @@
  *
  * answers: { computer: 'mac' | 'windows' (anything that is not a Mac), plan: 'personal' | 'business', fresh: no Claude yet, google: 0–9, mail: their Google addresses,
  *            microsoft: 0 | 1, reads: ids of sources.mjs, zone: like America/Chicago, from the browser,
- *            noTraining: they want Anthropic not to train on their chats. Only a personal plan has that switch }
+ *            noTraining: they want Anthropic not to train on their chats. Only a personal plan has that switch,
+ *            way: 'app' (the Claude app on their computer opens each page beside the chat, BESIDE.md) | anything else (they go through the pages in their browser) }
  * names:   { id: name }
  */
 const GOOGLE = ['mail', 'calendar', 'drive'], MICROSOFT = ['outlook', 'outlookcal', 'onedrive'];
@@ -49,6 +50,11 @@ export const forOwner = (answers, names) => `Could you switch on two things for 
 2. At https://claude.ai/admin-settings/capabilities : under Remote sessions, switch on Scheduled tasks.
 Thank you!`;
 
+/** Where the Claude app is, for each computer: https://code.claude.com/docs/en/desktop-quickstart */
+export const APP = { mac: 'https://claude.ai/claude-code/desktop-download?platform=mac', windows: 'https://claude.ai/claude-code/desktop-download?platform=win' };
+/** What comes up beside the chat, one after the other, in the order of BESIDE.md. */
+export const beside = answers => ['your Claude account', 'a free GitHub account', ...(has(answers, GOOGLE).length ? ['Google'] : []), ...(has(answers, MICROSOFT).length ? ['Microsoft'] : []), ...(untrained(answers) ? ['the switch about AI training'] : []), ...(answers.reads.includes('texts') ? ['your text messages'] : [])];
+
 /** Their steps: { title, words, links: [[name, address]], guide: name in guides.mjs, copy: [button, text], open, later }. `open` is the one that opens Claude. */
 export function steps(answers, names) {
   const { plan, google } = answers, business = plan === 'business', others = google - 1;
@@ -56,6 +62,9 @@ export function steps(answers, names) {
   const all = [];
   if (answers.fresh) all.push({ title: 'Get Claude', guide: 'claude', words: ['Claude is the assistant that writes your briefing. Pro is enough to start with.'], links: [['Get Claude Pro', 'https://claude.ai/login?plan=pro'], ['Compare plans and prices', 'https://claude.com/pricing']] });
   if (business) all.push({ title: 'Have two things switched on', guide: 'owner', words: ['Someone looks after your group’s Claude plan. Is that you? The picture shows what to press, once. Is it someone else? Send them this message.'], links: [['Open the connections', 'https://claude.ai/admin-settings/connectors'], ['Open the capabilities', 'https://claude.ai/admin-settings/capabilities']], copy: ['Copy the message for them', forOwner(answers, names)] });
+  if (answers.way === 'app') return [...all,
+    { title: 'Get the Claude app', guide: 'app', words: ['With it, Claude opens every page right beside your chat and presses along with you. You have it already? Press Done.'], links: [['Download the app', APP[answers.computer] || APP.mac]] },
+    { title: 'Open the app and press send', guide: 'beside', words: ['Your message is already written, with everything you chose.', `Then these come up beside the chat, one at a time: ${list(beside(answers))}. You sign in and allow. Claude presses the rest.`], open: true }];
   all.push(
     { title: 'Make a free GitHub account', guide: 'signup', words: ['Your briefing keeps its memory there, in a folder only you can open. You have an account already? Press Done.'], links: [['Open GitHub', 'https://github.com/signup']] },
     { title: 'Connect GitHub to Claude', guide: 'github', words: ['Two buttons. Press them in this order.'], links: [['1. Connect', 'https://claude.ai/connect-github'], ['2. Let it in', 'https://github.com/apps/claude/installations/new']] });
