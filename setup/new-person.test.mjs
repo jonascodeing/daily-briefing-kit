@@ -94,11 +94,11 @@ for (const { person, threePm } of people) {
     has(r.page, /<p class="synopsis">Joan quoted \$1,250 for the fence\.<\/p><p class="next">To do: Tell Joan yes or no/);
     has(r.page, /<div class="inside" id="[\w-]+" hidden>/);
   });
-  ok('each part of the page knows the mail it is about, so that one bucket can be shown alone', () => {
+  ok('each part of the page knows the mail it is about, so that the filter can show one bucket alone', () => {
     const { rows, older } = JSON.parse(r.page.match(/id="briefing-data">([\s\S]*?)<\/script>/)[1]);
     const fence = rows.find(x => x[4] === 'Fence quote')[0];
     has(r.page, new RegExp(`<article class="story"[^>]* data-yours[^>]* data-in="${fence}"`));
-    has(r.page, new RegExp(`<li class="row" data-in="${fence}" data-kind="story"`));
+    has(r.page, new RegExp(`<li class="row" data-in="${fence}" data-via="mail[^"]*" data-level="\\w+" data-kind="story"`));
     assert.deepStrictEqual(older, []);
     has(r.updated, new RegExp(`<article class="story"[^>]* data-in="${fence}"`));
   });

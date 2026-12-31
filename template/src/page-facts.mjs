@@ -14,6 +14,7 @@ import { openAs, gmailThreadUrl } from './home-account.mjs';
 import { linkOut } from './links.mjs';
 import { answerText } from './names.mjs';
 import { ownWords } from './own.mjs';
+import { deadlineOf, isSoon, judge, rankOf } from './priority.mjs';
 import { buildProjects, label } from './projects.mjs';
 import { addDays, clock, clockAt, daysBetween, dayWord, localDate, localTime, longDay, spokenWhen, weekday, weekdayShort } from './when.mjs';
 import { accountOf } from './person.mjs';
@@ -40,10 +41,11 @@ export function storyOf(item) {
   };
 }
 
-/** His turn first, then others; the most pressing first; settled matters last. */
-export function orderStories(items) {
+/** His turn first, then others; the most pressing first, and with them what is due by tomorrow; settled matters last. */
+export function orderStories(items, today) {
+  const high = i => (i.priority || 3) >= 4 || (isYours(i) && isSoon(storyOf(i).due, today));
   const dueKey = i => { const d = storyOf(i).due; return d ? `${d.date}T${d.time || '24:00'}` : '9999'; };
-  return [...(items || [])].sort((a, b) => (a.status === 'resolved') - (b.status === 'resolved') ||
+  return [...(items || [])].sort((a, b) => (a.status === 'resolved') - (b.status === 'resolved') || high(b) - high(a) ||
     (b.priority || 3) - (a.priority || 3) || dueKey(a).localeCompare(dueKey(b)));
 }
 export const isYours = item => item.status !== 'resolved' && (item.status === 'action_required' || storyOf(item).steps.length > 0);
@@ -179,17 +181,19 @@ export function buildActions(briefing, personal = '') {
   const now = ms(meta.generatedAt);
   const today = meta.date;
   const mine = accounts.map(a => a.email);
+  const judged = judge(briefing);
   const rows = [];
   const coveredTasks = new Set(), coveredThreads = new Set(), coveredEvents = new Set();
   const cover = threads => { for (const t of threads) for (const k of [t.key, ...t.aliases]) coveredThreads.add(k); };
 
   const todos = sections.todos || [];
   const open = todos.filter(t => t.status !== 'completed' && t.origin !== 'own'), own = ownTasks(sections, today, now);
-  const byStory = new Map();
+  const byStory = new Map(), levels = new Map();
   // A step taken from the newest message of a chat is what that chat's to-do asks.
   const answers = (step, t) => Boolean(step.thread) && [t.conversationKey, ...(t.aliases || [])].includes(step.thread) && step.asked >= ms(t.askedAt);
-  for (const item of orderStories(brief?.items)) {
+  for (const item of orderStories(brief?.items, today)) {
     const s = storyOf(item);
+    levels.set(item.id, judged.story(item, s.due, isYours(item)));
     if (!isYours(item) || !s.steps.length) { if (item.status !== 'resolved') byStory.set(item.id, []); continue; }
     const names = new Set(s.threads.flatMap(t => [t.key, ...t.aliases]));
     // Everything open on the story's own threads is what its steps are about.
@@ -205,7 +209,7 @@ export function buildActions(briefing, personal = '') {
     tasks.forEach(id => coveredTasks.add(id));
     if (step.thread) cover([{ key: step.thread, aliases: step.aliases }]);
     if (step.event) coveredEvents.add(step.event);
-    rows.push({ ...step, tasks, story: '', account: step.account || personal });
+    rows.push({ ...step, tasks, story: '', account: step.account || personal, high: open.some(t => t.priority === 'high' && tasks.includes(t.id)) });
   }
 
   // When, where and with whom, for a task that is about something on the calendar.
@@ -275,14 +279,20 @@ export function buildActions(briefing, personal = '') {
   const why = r => r.wanted ? '' : (brief?.asideTasks || []).find(x => aboutRow(x, r) && (!x.at || r.asked <= ms(x.at)))?.why ||
     (sections.setAside || []).find(x => aboutRow(x, r) && r.asked <= ms(x.at))?.why || r.quiet;
   const aside = loose.filter(why).map(r => ({ ...r, why: why(r) })).sort((a, b) => b.at - a.at);
-  loose.splice(0, loose.length, ...loose.filter(r => !why(r)).sort((a, b) => b.high - a.high || b.at - a.at));
+  loose.splice(0, loose.length, ...loose.filter(r => !why(r)));
   // Put off until a day he picked, unless someone has written since (own.mjs).
   for (const r of [...rows, ...loose]) r.later = [r.id, ...(r.tasks || [])].map(id => sections.later?.[id]).find(l => l && l.on >= (r.event ? 0 : r.asked || 0)) || null;
+
+  // How pressing each is (priority.mjs). An unanswered message that names a day is due that day.
+  const mailOf = r => (r.source?.kind === 'email' ? judged.rowOf([r.thread, ...r.aliases]) : null);
+  for (const r of loose) { const m = mailOf(r); r.due = m?.w && m.d ? { date: m.d, time: '' } : r.source?.kind === 'text' ? deadlineOf(r.words.map(w => ({ ...w, mine: w.who === 'You' })), today) : null; }
+  for (const r of [...rows, ...loose]) { const x = judged.task(r, levels.get(r.story)); r.level = x.level; r.pressing = x.why; }
+  for (const r of aside) r.level = 'low';
 
   // Grouped by when they fall due; without a date they go under "When you can".
   const groups = new Map();
   const put = (order, name, row) => { if (!groups.has(order)) groups.set(order, { name, rows: [] }); groups.get(order).rows.push(row); };
-  for (const r of rows) {
+  for (const r of [...rows, ...loose]) {
     if (!r.due) { put('9', 'When you can', r); continue; }
     const n = daysBetween(today, r.due.date);
     if (n < 0) put('0', 'Overdue', r);
@@ -291,10 +301,12 @@ export function buildActions(briefing, personal = '') {
     else if (n < 7) put(`3${r.due.date}`, `By ${weekday(r.due.date)}`, r);
     else put('4', 'Later', r);
   }
-  loose.forEach(r => put('9', 'When you can', r));
 
   const sorted = [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([, g]) => g);
-  for (const g of sorted) g.rows.sort((a, b) => dueSort(a).localeCompare(dueSort(b)));
+  // Then by how pressing they are. What the briefing wrote up comes before what only waits for an answer,
+  // and there the people he often answers come before the others, and the newest first.
+  const often = r => (mailOf(r)?.q ? 1 : 0), left = new Set(loose);
+  for (const g of sorted) g.rows.sort((a, b) => dueSort(a).localeCompare(dueSort(b)) || rankOf(a.level) - rankOf(b.level) || left.has(a) - left.has(b) || (left.has(a) ? often(b) - often(a) || b.at - a.at : 0));
   // What is finished stays under "Done", where he can look it up or take it back.
   const shown = new Set([...rows, ...loose, ...aside].flatMap(r => [r.id, ...(r.tasks || [])]));
   const done = (sections.done || []).filter(e => e.kind !== 'own' && now - e.at < DONE_DAYS * 86400000 && !shown.has(e.id)).slice(0, DONE_ROWS).map(e => {
@@ -309,7 +321,7 @@ export function buildActions(briefing, personal = '') {
   });
   const carriedOn = items.filter(i => i.status === 'thread_continued' && !(brief?.items || []).some(x => (x.conversationKeys || []).some(k => k === i.conversationKey || (i.aliases || []).includes(k))));
   const waits = [...rows, ...loose].filter(r => !(r.later?.until > today)).length + own.filter(t => !t.doneAt && !(t.until > today)).length;
-  const actions = { groups: sorted, aside, done, own, total: waits, tasksByStory: byStory, carriedOn };
+  const actions = { groups: sorted, aside, done, own, total: waits, tasksByStory: byStory, levels, carriedOn };
   return { ...actions, projects: buildProjects(sections.projects, actions, meta.generatedAt) };
 }
 const dueSort = r => (r.due ? `${r.due.date}T${r.due.time || '24:00'}` : '9999');

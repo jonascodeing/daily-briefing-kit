@@ -6,7 +6,7 @@
  *               comes down to, the next thing to do, by when. Opened, it holds Background,
  *               Development, Assessment, Action items and the whole trail. First his turn,
  *               then what waits on others, what is good to know, and the new mail in a few
- *               lines. The buttons above the stories show one bucket at a time
+ *               lines
  *   Tasks       everything still open, to search, sort and filter, with his own, what was
  *               put off, done and set aside
  *   Projects    only if he uses them: what he keeps or started himself, each with its
@@ -15,6 +15,7 @@
  *   Calendar    his real one, to look at and change  (page-extras.mjs, page/calendar.js)
  *   Search      looks through all of it, and through stories of earlier briefings
  *
+ * One filter serves the Briefing, Tasks and Mail (page/filter.js).
  * Settings and Feedback open over it. What he ticks and adds is kept in the page's own
  * private store (page/sync.js). Nothing here sends anything: a suggested reply is his to copy.
  *
@@ -31,8 +32,9 @@ import { markNumbers, whoIs } from './names.mjs';
 import { linkRoutingJs } from './link-routing.mjs';
 import { appOf } from './links.mjs';
 import { buildActions, buildWeek, calendarForm, clip, dueWords, freshness, gaps, isYours, orderStories, storyOf } from './page-facts.mjs';
-import { anyTrouble, billsPage, bucketFilter, calendarPage, footerButtons, madeBy, mailPage, mailSide, pageData, startPage, talkPage, troubleNote, watchErrors, without } from './page-extras.mjs';
+import { anyTrouble, billsPage, boxCode, calendarPage, filterBar, filterButton, footerButtons, madeBy, mailPage, mailSide, pageData, startPage, talkPage, troubleNote, watchErrors, without } from './page-extras.mjs';
 import { chose, mailboxes, reads, version } from './person.mjs';
+import { judge } from './priority.mjs';
 import { storySynopsis } from './synopsis.mjs';
 import { clock, clockAt, dayWord, daysBetween, localDate, localTime, longDay, monthDay, spokenWhen } from './when.mjs';
 
@@ -80,8 +82,20 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     return [...all];
   };
   const finder = mailFinder(sections.mail);
-  /** The mail something is about. Empty: it does not come from mail, and shows only under "All". */
-  const from = keys => ` data-in="${finder.about(everyName(keys)).join(' ')}"`;
+  const judged = judge(page), sentTo = new Map([...(sections.mail?.rows || []), ...(sections.mail?.older || [])].map(r => [r.k, r.to || r.a || '']));
+  /**
+   * What the filter goes by (page/filter.js): the mail something is about, by which its buckets are known; where
+   * it comes from, "mail a0 text"; and how pressing it is. `kinds` is what else than those threads it draws on.
+   */
+  const marks = (keys, { account = '', kinds = [], level = '' } = {}) => {
+    const names = everyName(keys), mail = finder.about(names), to = mail.map(k => boxCode(sentTo.get(k))).filter(Boolean);
+    const via = mail.length || kinds.includes('email') ? ['mail', ...(to.length ? to : [boxCode(account)])] : [];
+    return ` data-in="${mail.join(' ')}" data-via="${[...new Set([...via, ...kinds.filter(k => ['text', 'event', 'own'].includes(k))])].filter(Boolean).join(' ')}" data-level="${level || judged.of(names).level}"`;
+  };
+  /** What a story is made of, and how pressing it is. */
+  const ofStory = item => ({ account: item.account, kinds: Object.entries(storyOf(item).counts).filter(([, n]) => n).map(([k]) => k), level: actions.levels.get(item.id)?.level });
+  // Only what is high says so: a word on every line would say nothing.
+  const pressing = (level, why = '') => (level === 'high' ? `<span class="level">High priority${why ? `<i>: ${esc(why)}</i>` : ''}</span>` : '');
   const threadsIn = item => [...(item.conversationKeys || []), ...storyOf(item).threads.flatMap(t => [t.key, ...t.aliases])];
 
   // Beside a text from a number without a name, the question whose it is (page/names.js).
@@ -113,7 +127,11 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
   const actions = buildActions(page, personal);
   const storyMail = new Map((brief.items || []).map(i => [i.id, threadsIn(i)]));
   // A step goes where its story goes, so that neither stands there without the other.
-  const fromRow = r => from([...(storyMail.get(r.story) || []), ...(r.thread ? [r.thread, ...(r.aliases || [])] : [])]);
+  const itemOf = new Map((brief.items || []).map(i => [i.id, i]));
+  const fromRow = (r, kind) => {
+    const s = itemOf.get(r.story) && ofStory(itemOf.get(r.story));
+    return marks([...(storyMail.get(r.story) || []), ...(r.thread ? [r.thread, ...(r.aliases || [])] : [])], { account: r.account || s?.account, kinds: [...(s?.kinds || []), r.source?.kind || (kind === 'story' ? '' : kind)], level: r.level || 'normal' });
+  };
   // The box ticks, the rest of the line opens (page.js). The label only makes the box easier to hit.
   const tick = r => `<label class="tick-box"><input type="checkbox" class="tick" aria-label="Done: ${esc(r.text)}" data-task-id="${esc(encodeURIComponent(r.id))}" data-asked="${r.event ? 0 : r.asked || 0}"${r.doneAt ? ` data-done="${r.doneAt}"` : ''}${r.later ? ` data-until="${esc(r.later.until)}" data-put="${r.later.on}"` : ''}` +
     `${r.tasks?.length ? ` data-tasks="${names(r.tasks)}"` : ''}${r.byReply && r.thread ? ` data-thread="${names([r.thread, ...r.aliases])}"` : ''}></label>`;
@@ -206,26 +224,23 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     // A thread the briefing no longer reads: say so, rather than open to nothing.
     return part(from === 'event' ? 'The event' : from === 'text' ? 'The text' : 'The email', `<p>Its words are not kept here.${r.source?.href ? ` ${ext(r.source.href, from === 'event' ? 'Open it in Calendar' : 'Open the email', 'link')}` : ''}</p>`) + parts;
   };
-  const KIND = { email: 'Email', text: 'Text', event: 'Calendar', own: 'Your own' };
   const kindOf = r => r.story ? 'story' : r.source?.kind || (r.thread?.startsWith('imsg:') ? 'text' : 'email');
   let place = 0;
   const task = (r, group, why = '') => {
     const kind = kindOf(r);
     const due = r.due ? `${r.due.date < today ? 'was due' : 'by'} ${dueWords(r.due, today)}` : '';
     const from = r.who || String(r.source?.label || '').replace(/^(?:Email|Text) from |^Your .*|^On your .*|, [^,]*$/g, '');
-    return `<li class="row"${fromRow(r)} data-kind="${kind}" data-group="${esc(group)}" data-place="${++place}" data-when="${r.asked || 0}" data-due="${r.due ? `${r.due.date}T${r.due.time || '24:00'}` : ''}" data-who="${esc(from)}"${r.project ? ` data-project="${r.project}"` : ''}${why ? ' data-aside' : ''}>
-      ${tick(r)}<div>${opens(r, due)}
+    return `<li class="row"${fromRow(r, kind)} data-kind="${kind}" data-group="${esc(group)}" data-place="${++place}" data-when="${r.asked || 0}" data-due="${r.due ? `${r.due.date}T${r.due.time || '24:00'}` : ''}" data-who="${esc(from)}"${r.project ? ` data-project="${r.project}"` : ''}${why ? ' data-aside' : ''}>
+      ${tick(r)}<div>${opens(r, due)}${pressing(r.level, r.pressing)}
       ${r.said ? `<p class="said-short">“${esc(r.said)}”</p>` : ''}${[why, r.again].filter(Boolean).map(x => `<p class="why">${esc(x)}</p>`).join('')}${r.how ? `<p class="small how">${esc(r.how)}</p>` : ''}${suggested(r.reply)}</div>
       <div class="about" hidden>${r.source?.kind === 'own' ? '' : more(r, kind)}</div>
-      <p class="meta">${src(r.source)}${whoIs(r.source?.kind === 'text' && r.who, texters)}${gos(r.links)}${enclosed(r.attached)}${tag(r.account)}${r.about ? `<span>${esc(r.about)}</span>` : ''}<a class="in-project" hidden></a></p>
+      <p class="meta">${src(r.source)}${whoIs(r.source?.kind === 'text' && r.who, texters)}${gos(r.links)}${enclosed(r.attached)}${r.source?.kind === 'text' ? '' : tag(r.account)}${r.about ? `<span>${esc(r.about)}</span>` : ''}<a class="in-project" hidden></a></p>
       <div class="acts"><button type="button" class="link-btn put-off"></button><button type="button" class="link-btn move"></button></div></li>`;
   };
   // His own tasks have the same row, filled in by the page.
   const ownRow = `<template id="own-blank">${task({ id: 'own-blank', text: '', source: { kind: 'own' }, tasks: [], aliases: [] }, 'When you can')}</template>`;
   const choice = (name, label, options) => `<div class="pick" role="group" aria-label="${label}">${options.map(([v, text], i) => `<button type="button" data-${name}="${v}" aria-pressed="${!i}">${text}</button>`).join('')}</div>`;
-  const extra = `<label class="extra" id="task-project-pick" hidden><span>Project</span><select id="task-project"><option value="">All tasks</option></select></label>
-        <label class="extra"><span>Type</span><select id="task-kind"><option value="">All types</option><option value="story">From the stories</option>${Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-        <label class="extra"><span>Bucket</span><select id="task-bucket"><option value="">All buckets</option></select></label>`;
+  const byProject = `<label id="task-project-pick" hidden><span>Project</span><select id="task-project"><option value="">All projects</option></select></label>`;
   const taskView = `
 <div class="view" id="view-tasks" data-view="tasks" hidden>
   <div class="band"><div class="wrap">
@@ -233,9 +248,9 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     ${choice('tab', 'Which tasks', [['open', 'To do <span class="n"></span>'], ['later', 'Put off <span class="n"></span>'], ['done', 'Done <span class="n"></span>'], ['aside', 'Set aside <span class="n"></span>']])}
     <div class="tools" id="task-tools">
       <label class="find"><span>Search</span><input type="search" id="task-find" placeholder="Name or word" autocomplete="off"></label>
-      <label><span>Sort by</span><select id="task-sort"><option value="due">Due date</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="who">Person</option><option value="kind">Type</option></select></label>
-      <button type="button" class="check" id="task-more" aria-expanded="false" aria-controls="task-tools">Filter</button>
-      ${extra}
+      <label><span>Sort by</span><select id="task-sort"><option value="due">Due date</option><option value="level">Priority</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="who">Person</option></select></label>
+      ${filterButton('tasks')}
+      ${filterBar('tasks', byProject)}
     </div></div></div>
   <div class="wrap body">
     <p class="small" id="sync" hidden><span id="sync-says" role="status"></span> <button type="button" class="link-btn open-start" id="sync-help" data-at="help" hidden>What can I do?</button></p>
@@ -347,16 +362,16 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     const gist = storySynopsis(next ? { ...item, action: '' } : item) || item.background || '';
     const kitBox = !steps && kit.button ? `<div class="todo">${item.action ? `<p>${esc(item.action)}</p>` : ''}${kit.button}${kit.panel}</div>` : '';
     const links = openLinks(item) + (partOf ? inProject(partOf.id) : '');
-    return `<article class="story" data-story="${slug(item.id)}"${yours ? ' data-yours' : ''}${from(threadsIn(item))}${yours ? ` data-tasks="${names(actions.tasksByStory.get(item.id) || [])}"` : ''}>
+    return `<article class="story" data-story="${slug(item.id)}"${yours ? ' data-yours' : ''}${marks(threadsIn(item), ofStory(item))}${yours ? ` data-tasks="${names(actions.tasksByStory.get(item.id) || [])}"` : ''}>
       <div class="line"><div class="gist"><h3><button type="button" class="toggle" aria-expanded="false" aria-controls="${trailId}-in" data-opens="${trailId}-in">${esc(item.title)}</button></h3>${gist ? `<p class="synopsis">${esc(gist)}</p>` : ''}${next ? `<p class="next">${esc(next)}</p>` : ''}</div>
-        <p class="side">${due ? `<b>${esc(due)}</b>` : ''}<span><span class="turn"${yours ? ' hidden' : ''}>${yours ? 'Done' : TURN[item.status] || 'Watching'}</span>${tag(item.account)}<span class="in-bucket"></span></span></p>${CHEVRON}</div>
+        <p class="side">${due ? `<b>${esc(due)}</b>` : ''}<span><span class="turn"${yours ? ' hidden' : ''}>${yours ? 'Done' : TURN[item.status] || 'Watching'}</span>${pressing(ofStory(item).level)}${s.counts.text && !s.counts.email ? '' : tag(item.account)}<span class="in-bucket"></span></span></p>${CHEVRON}</div>
       <div class="inside" id="${trailId}-in" hidden>
         <div class="fields">${back}${dev}${read}</div>
         ${steps || kitBox || links ? `<div class="do">${steps}${kitBox}<div class="links">${links}</div></div>` : ''}
         ${t ? `<div class="whole"><button type="button" class="link-btn" aria-expanded="false" data-opens="${trailId}" data-more="${esc(t.label)}" data-less="Hide the trail">${esc(t.label)}</button><section class="trail" id="${trailId}" aria-label="The whole trail" hidden>${t.body}</section></div>` : ''}
       </div></article>`;
   };
-  const ordered = orderStories(brief.items);
+  const ordered = orderStories(brief.items, today);
   const mine = ordered.filter(isYours), theirs = ordered.filter(i => !isYours(i));
 
   // ── good to know ───────────────────────────────────────────────────────────
@@ -371,7 +386,7 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
     const href = calendarForm({ title: p.title, start: p.start, end: p.end, date: p.start ? '' : p.day, details: said?.text || '', location: p.location, account: personal });
     const thread = gmailThreadUrl(p.viewThreadAccount || p.account, p.viewThreadId);
     const id = `plan-${++folds}`, key = esc(`${p.id}|${said?.at || p.detail || ''}`);
-    return `<div class="proposal" data-prop="${key}"${from([p.conversationKey])}><b>${esc(p.title)}</b>
+    return `<div class="proposal" data-prop="${key}"${marks([p.conversationKey], { account: p.account, kinds: [String(p.conversationKey).startsWith('imsg:') ? 'text' : 'email'] })}><b>${esc(p.title)}</b>
       ${quote.map(q => `<div class="said${q.match ? ' match' : ''}"><p class="small">${esc([q.from, q.at && spokenWhen(Date.parse(q.at), Date.parse(meta.generatedAt))].filter(Boolean).join(', '))}</p><p>“${esc(q.text)}”</p></div>`).join('')}
       <div class="set"><label for="${id}" class="small">${at ? 'Time read from the message. Check it.' : p.day ? `${esc(monthDay(p.day))}, no time given` : 'No time given'}</label>
         <input type="datetime-local" id="${id}" value="${value}">${ext(href, 'Add to calendar', 'link')}<button type="button" class="link-btn prop-drop" data-prop="${key}">Not a plan</button>${thread ? ext(thread, 'Open the email', 'link') : ''}</div></div>`;
@@ -382,14 +397,14 @@ export function renderStories(briefing, { schedule = process.env.BRIEFING_SCHEDU
       const a = acct(d.account);
       const label = href ? ext(href, `<span class="acct ${a.id}">Open in ${esc(acct(d.viewThreadAccount || d.account).name)}</span>`) : tag(d.account);
       const kit = kitOf(d.actionKit, `dev-${i}`);
-      return `<div${from(threadsIn(d))}><p>${esc(d.text)} ${label}</p>${gos(d.open)}${kit.button}${kit.panel}</div>`;
+      return `<div${marks(threadsIn(d), { account: d.account, kinds: threadsIn(d).some(k => k.startsWith('imsg:')) ? ['text'] : [] })}><p>${esc(d.text)} ${label}</p>${gos(d.open)}${kit.button}${kit.panel}</div>`;
     }),
     actions.carriedOn.length ? `<div data-holds="p">${fold(`${plural(actions.carriedOn.length, 'thread')} carried on after you replied`, actions.carriedOn.map(i => {
       const href = gmailThreadUrl(i.viewThreadAccount || i.account, i.viewThreadId);
       const label = esc(clip(i.subject, 90));
-      return `<p${from([i.conversationKey, ...(i.aliases || [])])}><b>${esc(i.senderName || i.sender)}:</b> ${href ? ext(href, label) : label}</p>`;
+      return `<p${marks([i.conversationKey, ...(i.aliases || [])], { account: i.account, kinds: ['email'] })}><b>${esc(i.senderName || i.sender)}:</b> ${href ? ext(href, label) : label}</p>`;
     }).join(''))}</div>` : '',
-    routineCount || routine?.note ? `<p class="small" data-in="">${routineCount ? `${plural(routineCount, 'other message')} did not need you.` : ''} ${esc(routine?.note || '')}</p>` : ''
+    routineCount || routine?.note ? `<p class="small" data-in="" data-via="" data-level="">${routineCount ? `${plural(routineCount, 'other message')} did not need you.` : ''} ${esc(routine?.note || '')}</p>` : ''
   ].filter(Boolean);
 
   // ── the week ───────────────────────────────────────────────────────────────
@@ -446,11 +461,12 @@ ${sections.bills ? '  <a href="#bills" data-place="bills">Bills <span class="n" 
         <div id="plans-in" hidden><p class="small">These messages seem to suggest a time. Nothing is added until you save it in Calendar.</p><div class="proposals">${proposals.map(proposal).join('')}</div><p id="prop-none" hidden>None left to look at.</p></div></section>` : ''}</div>
   </div></div>
   <div class="wrap body">
-    ${bucketFilter()}
+    <div class="tools" id="filter-box">${filterButton('briefing')}
+      ${filterBar('briefing')}</div>
     <section class="group">
       <div class="group-top"><h2><span class="gold">Your turn</span></h2><div class="group-tools">
         ${mine.length + theirs.length > 1 ? '<button type="button" class="check" id="open-all">Open all</button>' : ''}</div></div>
-      <div class="rows stories">${mine.map(i => story(i, true)).join('') || '<p class="empty">No story is waiting on you today.</p>'}${mine.length ? '<p class="empty" id="none-here" hidden>No story in this bucket is waiting on you.</p>' : ''}</div>
+      <div class="rows stories">${mine.map(i => story(i, true)).join('') || '<p class="empty">No story is waiting on you today.</p>'}${mine.length ? '<p class="empty" id="none-here" hidden>No story that fits the filter is waiting on you.</p>' : ''}</div>
       <p class="more-tasks" id="more-tasks" hidden><span></span> <a class="link" href="#tasks">See all your tasks</a></p>
       ${sections.bills ? '<p class="more-tasks" id="bill-front" hidden><span></span> <a class="link" href="#bills">See your bills</a></p>' : ''}
     </section>
@@ -463,7 +479,7 @@ ${taskView}${projectView}${billsPage(sections.bills)}${mailPage()}${calendarPage
   <footer class="wrap">${madeBy()}<p>${esc(freshness(page))} By itself this page only reads.${reads('calendar') ? ' Your calendar changes only when you save something in it.' : ''} Version ${version}.</p><p id="link-pref" hidden></p>${sections.projects ? `<p id="project-on" data-off="${sections.projects.off ? 1 : ''}" data-off-at="${sections.projects.offAt || 0}" hidden>Claude does not suggest projects. <button type="button" class="link-btn">Let it suggest them again</button></p>` : ''}${footerButtons()}</footer>
 </main>
 ${startPage()}${talkPage()}
-${pageData(page, personal, week, finder.older())}
+${pageData(page, personal, week, finder.older(), judged.ofMail)}
 <script>${appOf}
 ${asset('page/sync.js')}
 ${asset('page/files.js')}

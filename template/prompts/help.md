@@ -211,11 +211,25 @@ mail again", or not wanting to wait for tomorrow: `fire_trigger` with the text `
 
 A story or a task is under the bucket its mail is in, and under each of them if it has mail in several.
 If one shows up in the wrong bucket, {{NAME}} moves the message on the mail page, and the story follows at
-once. What does not come from mail, such as an invitation in the calendar, shows only under "All".
+once. What does not come from mail, such as an invitation in the calendar, is in no bucket.
 
 What always matters and what can wait is in the same store, under `choices/wishes`, as `always`
 and `never`. Nothing is ever moved or labelled in the mailbox itself. If {{NAME}} wants that, say that the
 briefing only reads, which is what keeps it safe.
+
+## The filter, and what counts as high priority
+
+The Briefing, Tasks and Mail have the same filter: **Where from** (all email, email to one account, texts,
+calendar, tasks {{NAME}} added), **Email bucket**, and **Priority**. What is chosen holds on all three until
+{{NAME}} presses "Clear the filter" or opens the page anew. On a phone the button "Filter" opens it.
+
+- High: what is due by tomorrow, a story rated 4 or 5, a conversation the run said matters most, and an
+  unanswered message that says it is urgent or comes from someone named under "Always tell me about".
+- Low: a story rated 1 or 2, what the run said can wait, mailings that ask nothing, and what is set aside.
+- An unanswered message that names a day ("by Friday") is due that day under Tasks.
+
+If something ranks too low or too high, {{NAME}} names the sender or the matter under **Settings**, **What
+matters**. The next briefing goes by it.
 
 ## Bills and subscriptions
 

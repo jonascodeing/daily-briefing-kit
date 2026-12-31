@@ -1,5 +1,5 @@
 /**
- * The parts of the page around the briefing: the buttons for one bucket, the sorted mail (#mail), the
+ * The parts of the page around the briefing: the filter that three pages share, the sorted mail (#mail), the
  * calendar (#calendar), the introduction and settings (#start), feedback (#feedback), and at the foot
  * who makes it, with a way to support that. What they do in the browser is in page/choices.js, mail.js, filter.js, cal-live.js,
  * calendar.js, accounts.js, start.js and talk.js.
@@ -8,6 +8,7 @@ import { GROUPS } from './billers.mjs';
 import { gmailThreadUrl, openAs } from './home-account.mjs';
 import { maker } from './maker.mjs';
 import { accountOf, accounts, chose, commit, mailboxes, person, reads, sources, version } from './person.mjs';
+import { LEVELS } from './priority.mjs';
 import { KINDS, SAFETY, SOURCES, includes } from './sources.mjs';
 import { lines, noted } from './trouble.mjs';
 
@@ -39,8 +40,27 @@ export function troubleNote() {
 }
 export const anyTrouble = () => noted().length > 0;
 
-/** Shows only what belongs to one bucket. page/filter.js puts the buckets in, by the names they have now. */
-export const bucketFilter = () => `<div id="filter-box" class="for-mail" hidden><div class="filters" id="filters" role="group" aria-label="Show one bucket"></div><p class="small" id="filter-says" role="status"></p></div>`;
+/** The account something was sent to, as the filter knows it: "a0" is the first mailbox. */
+export const boxCode = email => { const i = mailboxes.findIndex(a => a.email.toLowerCase() === String(email || '').toLowerCase()); return i < 0 ? '' : `a${i}`; };
+
+/**
+ * The filter, the same on the Briefing, under Tasks and under Mail: first where it comes from, then the
+ * bucket within email, then how pressing it is. One choice holds for all three (page/filter.js, which also
+ * puts the buckets in, by the names they have now). `on` is the place, `more` what only that place can filter by.
+ */
+const oneOf = (by, name, list, cls = '') => `<label${cls}><span>${name}</span><select data-by="${by}">${list.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>`;
+export const filterButton = on => `<button type="button" class="check filter-open" aria-expanded="false" aria-controls="filter-${on}">Filter</button>`;
+export const filterBar = (on, more = '') => {
+  const each = mailboxes.length > 1 ? mailboxes.map(a => [boxCode(a.email), `Email to ${a.label || a.email}`]) : [];
+  const from = on === 'mail' ? [['', 'All email'], ...each]
+    : [['', 'Everywhere'], ...(mailboxes.length ? [['mail', each.length ? 'All email' : 'Email'], ...each] : []), ...(reads('texts') ? [['text', 'Texts']] : []), ...(reads('calendar') ? [['event', 'Calendar']] : []), ...(on === 'tasks' ? [['own', 'Your own tasks']] : [])];
+  return `<div class="filters" id="filter-${on}" data-filter="${on}">
+        ${from.length > 2 ? oneOf('from', 'Where from', from) : ''}
+        ${mailboxes.length ? oneOf('bucket', 'Email bucket', [['', 'All buckets']]) : ''}
+        ${oneOf('level', 'Priority', [['', 'Any priority'], ...Object.entries(LEVELS)])}
+        ${more}</div>
+      <p class="filter-says small" data-says="${on}" hidden><span role="status"></span> <button type="button" class="link-btn" data-clear>Clear the filter</button></p>`;
+};
 
 /** The new mail in a few lines, at the end of the briefing. */
 export const mailSide = () => `<section class="group for-mail" id="mail-box"><div class="group-top"><h2>New mail, <span class="mail-count">0</span></h2></div>
@@ -52,11 +72,11 @@ export const mailPage = () => `
 <div class="view" id="mail-page" data-view="mail" hidden>
   <div class="band"><div class="wrap">
     <h2 class="vh">Mail</h2>
-    <div class="pick" role="group" aria-label="Which bucket" id="mail-chips"></div>
     <div class="tools">
       <label class="find"><span>Search</span><input type="search" id="mail-find" placeholder="Name or word" autocomplete="off"></label>
-      <label><span>Show</span><select id="mail-since"><option value="new">What is new</option><option value="week">The whole week</option></select></label>
-      <label class="tickbox"><input type="checkbox" id="mail-only"><span>Only what wants an answer</span></label>
+      <label><span>Show</span><select id="mail-since"><option value="new">What is new</option><option value="week">The whole week</option><option value="wants">What wants an answer</option></select></label>
+      ${filterButton('mail')}
+      ${filterBar('mail')}
     </div></div></div>
   <div class="wrap body">
     <p class="small"><span id="mail-about"></span> Press a message to read it. Moving one here changes nothing in ${mailboxes.some(a => a.kind === 'google') ? 'Gmail' : 'Outlook'}. <button type="button" class="link-btn open-start" data-at="buckets">Change the buckets</button></p>
@@ -228,8 +248,9 @@ export const startPage = () => `
         <dt>Your turn</dt><dd>What is waiting on you, with who said what. Each source is a link to the message itself.</dd>
         <dt>Tasks</dt><dd>Everything still open. Press the box when something is done, or the line to read more about it. When something it reads shows that it is done, it is ticked for you. You can add tasks of your own, and put one off until a day you choose.</dd>
         <dt>Projects</dt><dd>For work that runs over several messages and dates. Your Claude may suggest one, or you start it yourself under Projects. It then keeps an overview of where it stands. You need not use this.</dd>
-        ${reads('mail') ? `<dt>Mail</dt><dd>Every message, sorted into buckets that you choose, under “Buckets” here.</dd>
-        <dt>One bucket at a time</dt><dd>Press a bucket above the stories, and the page shows only what belongs to it. Press “All” to see everything again.</dd>` : ''}
+        ${reads('mail') ? `<dt>Mail</dt><dd>Every message, sorted into buckets that you choose, under “Buckets” here.</dd>` : ''}
+        <dt>Filter</dt><dd>Shows only part of it: by where it comes from,${reads('mail') ? ' by bucket,' : ''} or by priority. It is the same on the Briefing${reads('mail') ? ', under Tasks and under Mail' : ' and under Tasks'}, and what you choose holds until you press “Clear the filter”.</dd>
+        <dt>Priority</dt><dd>High is what is due today or tomorrow, what says it is urgent, what you ask for under “What matters” here, and what your Claude finds pressing. Low is what can wait.</dd>
         ${chose('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. Add, move and delete things there, and your phone shows it too.</dd>' : reads('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. You change it in Outlook.</dd>' : ''}
         <dt>Bills</dt><dd>What you pay, when it is due, and the way to each account page. Off until you turn it on, under “Bills” or under “What it reads” here.</dd>
         <dt>Search</dt><dd>Looks through everything on this page, and through earlier briefings.</dd>
@@ -358,19 +379,20 @@ function calendarFacts({ sections }, week, me) {
 const whatFor = () => Object.fromEntries([['google', 'Google'], ['microsoft', 'Microsoft']].map(([kind, from]) => [kind, Object.fromEntries(SOURCES.filter(s => s.from === from).map(s => [s.what, { name: s.name, reads: s.reads }]))]));
 
 /** What the page's own code needs, as data. "<" is written so that no mail can end the script. */
-export function pageData(briefing, personal, week = [], older = []) {
+export function pageData(briefing, personal, week = [], older = [], levelOf = () => ({})) {
   const { mail = { buckets: [], rows: [] } } = briefing.sections;
   // The newest conversations can be opened here; a page has room for only so many words.
   let room = 1500000;
   const words = p => { const size = JSON.stringify(p || []).length; return p?.length && (room -= size) > 0 ? p : 0; };
-  // Which mailbox it is in, if there are several, and where it opens if that is not the main one.
+  // Which mailbox it was sent to, if there are several, and where it opens if that is not the main one.
   const whose = r => {
     const a = accountOf(r.a);
-    if (!a || (mailboxes.length < 2 && a.kind === 'google')) return [];
-    return [mailboxes.length > 1 ? a.label : '', a.email === personal && a.kind === 'google' ? '' : r.l || gmailThreadUrl(a.email, r.t), a.kind === 'microsoft' ? 1 : 0];
+    if (!a || (mailboxes.length < 2 && a.kind === 'google')) return ['', '', 0];
+    return [mailboxes.length > 1 ? (accountOf(r.to) || a).label : '', a.email === personal && a.kind === 'google' ? '' : r.l || gmailThreadUrl(a.email, r.t), a.kind === 'microsoft' ? 1 : 0];
   };
+  const pressing = r => { const x = levelOf(r); return [x.level || 'normal', x.why || '']; };
   const data = {
-    rows: mail.rows.map(r => [r.k, r.t, r.n, r.e, r.s, r.at, r.w ? 1 : 0, r.b, r.g || r.f || '', words(r.p), ...whose(r)]),
+    rows: mail.rows.map(r => [r.k, r.t, r.n, r.e, r.s, r.at, r.w ? 1 : 0, r.b, r.g || r.f || '', words(r.p), ...whose(r), boxCode(r.to || r.a), ...pressing(r)]),
     older, // mail that a story or a task is about and that is not in the list: name, thread, sender, bucket
     calendar: calendarFacts(briefing, week, personal), since: briefing.since || 0, choices: briefing.choices || { buckets: { list: mail.buckets } },
     thread: gmailThreadUrl(personal, 'THREAD'), compose: openAs(personal, 'https://mail.google.com/mail/?view=cm&fs=1').replace(/^https:\/\/accounts\..*$/, 'https://mail.google.com/mail/?view=cm&fs=1'),
