@@ -3,11 +3,17 @@
  *
  *   setup/START.md        the text of HANDOVER.md, naming this kit. The page's button opens
  *                         Claude with it, so it must be on main.
+ *   setup/START-BESIDE.md the text of BESIDE.md, for the Claude app on someone's own computer. It opens each
+ *                         page beside the chat and starts the other one, with START.md. Must be on main too.
  *   setup/mac/contacts.html  pictures for a Mac without contacts. install.sh opens it if texts have
  *                         no names, so it is kept in the project too
  *   dist/setup-page.html  the page itself. It asks two questions (steps.mjs), shows how to do
  *                         each step in moving pictures (guides.mjs), and opens Claude
- *                         with MESSAGE.md, which holds the answers and points to START.md
+ *                         with MESSAGE.md, which holds the answers and points to START.md, or
+ *                         the app with MESSAGE-BESIDE.md, which points to START-BESIDE.md
+ *
+ * To try a change before it is on main: npm run page -- --trial BRANCH makes dist/setup-page-trial.html, whose
+ * messages lead to the instructions on that branch. The branch must be pushed.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,15 +42,19 @@ const cards = () => FROM.map(from => {
 const picture = (all, name) => `data:image/webp;base64,${fs.readFileSync(path.join(kit, 'setup/pictures', `${name}.webp`)).toString('base64')}`;
 const helper = `${HELPER.reads} ${HELPER.safe} ${HELPER.needs}`;
 export const startText = () => read('HANDOVER.md').replaceAll('{{REPOSITORY}}', project()).replace('{{HELPER}}', () => helper).replace('{{SOURCES}}', told).replace('{{SAFETY}}', () => SAFETY.map(s => `- ${s}`).join('\n'));
-const startAt = () => `https://raw.githubusercontent.com/${project()}/main/setup/START.md`;
+const at = (file, branch = 'main') => `https://raw.githubusercontent.com/${project()}/${branch}/setup/${file}`;
 /** Without the answers: for a browser that cannot show the questions. Claude asks them then. */
-export const openLink = () => `https://claude.ai/code?prompt_url=${encodeURIComponent(startAt())}`;
+export const openLink = branch => `https://claude.ai/code?prompt_url=${encodeURIComponent(at('START.md', branch))}`;
 /** The first message. The page puts the answers in place of {{CHOICE}}. */
-export const message = () => read('MESSAGE.md').trim().replace('{{START}}', startAt()).replaceAll('{{REPOSITORY}}', project());
+export const message = branch => read('MESSAGE.md').trim().replace('{{START}}', at('START.md', branch)).replaceAll('{{REPOSITORY}}', project());
+/** The first message for the app on their computer. */
+export const messageBeside = branch => read('MESSAGE-BESIDE.md').trim().replace('{{BESIDE}}', at('START-BESIDE.md', branch));
+/** What the app is told: it hands the same message on to the Claude in the cloud, with the two blanks it fills in itself. */
+export const besideText = () => read('BESIDE.md').replaceAll('{{REPOSITORY}}', project()).replace('{{MESSAGE}}', () => read('MESSAGE.md').trim().replace('{{START}}', 'START_ADDRESS').replaceAll('{{REPOSITORY}}', project()).replace('{{CHOICE}}', 'MY_CHOICES\n- Beside me: a Claude in the app on my computer. It opens the pages with me and has connected what I chose already.'));
 /** For a script in the page: nothing in it can end that script. */
 const data = value => JSON.stringify(value).replace(/</g, '\\u003c');
 const inPage = f => read(f).replace(/^\/\*\*[\s\S]*?\*\/\n/, '').replace(/^export /gm, '');
-const forPage = () => data({ message: message(), safety: SAFETY, sources: SOURCES.map(({ id, name, from, reads, safe, needs }) => ({ id, name, from, reads, safe, needs, brief: BRIEFLY[id] })) });
+const forPage = branch => data({ message: message(branch), beside: messageBeside(branch), safety: SAFETY, sources: SOURCES.map(({ id, name, from, reads, safe, needs }) => ({ id, name, from, reads, safe, needs, brief: BRIEFLY[id] })) });
 
 /** One page with one row of pictures: how the contacts of a phone get on the Mac. */
 export const contactsPage = () => `<!DOCTYPE html>
@@ -61,15 +71,18 @@ document.getElementById('guide').append(makeGuide(${data(guides({ reads: [] }, {
 `;
 
 /** The page with the questions, whole. */
-export function setupPage() {
+export function setupPage(branch) {
   const escaped = startText().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return read('page.html').replaceAll('{{OPEN}}', openLink()).replaceAll('{{PRIVACY}}', PRIVACY).replace(/\{\{PICTURE (\w+)\}\}/g, picture).replace('{{NAMES}}', () => SOURCES.map(s => `<span>${s.name}</span>`).join('')).replace('{{HELPER}}', () => `<p>${HELPER.reads}</p><p><b>${HELPER.safe}</b></p><p>${HELPER.needs}</p>`).replace('{{SOURCES}}', cards).replace('{{SAFETY}}', () => SAFETY.map(s => `<li>${s}</li>`).join('\n')).replace('{{TEXT}}', () => escaped).replace('{{DATA}}', forPage).replace('{{STEPS}}', () => ['../template/src/helper/guide.js', 'guides.mjs', 'steps.mjs'].map(inPage).join('\n')).replace('{{GUIDE_CSS}}', () => read('../template/src/helper/guide.css'));
+  return read('page.html').replaceAll('{{OPEN}}', openLink(branch)).replaceAll('{{PRIVACY}}', PRIVACY).replace(/\{\{PICTURE (\w+)\}\}/g, picture).replace('{{NAMES}}', () => SOURCES.map(s => `<span>${s.name}</span>`).join('')).replace('{{HELPER}}', () => `<p>${HELPER.reads}</p><p><b>${HELPER.safe}</b></p><p>${HELPER.needs}</p>`).replace('{{SOURCES}}', cards).replace('{{SAFETY}}', () => SAFETY.map(s => `<li>${s}</li>`).join('\n')).replace('{{TEXT}}', () => escaped).replace('{{DATA}}', () => forPage(branch)).replace('{{STEPS}}', () => ['../template/src/helper/guide.js', 'guides.mjs', 'steps.mjs'].map(inPage).join('\n')).replace('{{GUIDE_CSS}}', () => read('../template/src/helper/guide.css'));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const trial = process.argv.indexOf('--trial');
   fs.writeFileSync(path.join(kit, 'setup/START.md'), startText());
+  fs.writeFileSync(path.join(kit, 'setup/START-BESIDE.md'), besideText());
   fs.writeFileSync(path.join(kit, 'setup/mac/contacts.html'), contactsPage());
   fs.mkdirSync(path.join(kit, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(kit, 'dist/setup-page.html'), setupPage());
-  console.log('setup/START.md and dist/setup-page.html are ready.');
+  if (trial > 0) fs.writeFileSync(path.join(kit, 'dist/setup-page-trial.html'), setupPage(process.argv[trial + 1]));
+  console.log(`setup/START.md, setup/START-BESIDE.md and dist/setup-page.html are ready.${trial > 0 ? ' So is dist/setup-page-trial.html.' : ''}`);
 }

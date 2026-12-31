@@ -15,6 +15,14 @@ also has moving pictures of what to press for GitHub, the connections, my texts 
 task ("Claude asks you to edit the task? See how", at its end). When you ask me for one of these, name that part of the page.
 "My computer" says what I sit at. With Windows, name the keys of Windows, such as Ctrl and V to paste, and do not bring up my texts: they need a Mac.
 
+**If a line of my message begins with "Beside me",** another Claude sits with me, in the app on my computer. It sees this conversation, opens each page
+I need next to it, helps me press, and writes `done` here when something is really done. It has been through GitHub and the connections with me, so just look whether they
+work. Ask for presses as always, all of one part at once, each with its address and the exact name of the button. Ask questions as always too: it brings me
+those and writes down my answer. For my texts give the line as in Step 10, and leave out how to open Terminal: it runs the line itself.
+
+**If you have tools of your own for a browser on my computer** (`Claude_Browser` in their name; look with ToolSearch), open there what I have to press, right beside
+this conversation, instead of only giving me the link. I sign in, type every password and code myself, and press myself what gives anyone access. Open no other pages there.
+
 ## How to talk to me
 
 - Short, plain sentences. No code, file names, error messages or technical words.

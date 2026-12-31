@@ -12,7 +12,7 @@ import { copyFor } from './new-person.mjs';
 
 const SAVED = 'briefing-setup-2';
 /** What a browser may have kept from an earlier visit: whole, half, or damaged. */
-const EARLIER = [undefined, '{', 'null', '{"computer":"mac","at":2}', '{"computer":"toString","plan":"personal","reads":["mail"],"at":9}', '{"computer":"windows","plan":"business","reads":["texts","mail"],"many":99,"at":2}', '{"computer":"mac","plan":"personal","reads":"mail","at":-1,"ok":[5,null]}'];
+const EARLIER = [undefined, '{', 'null', '{"computer":"mac","at":2}', '{"computer":"toString","plan":"personal","reads":["mail"],"at":9}', '{"computer":"windows","plan":"business","reads":["texts","mail"],"many":99,"at":2}', '{"computer":"mac","plan":"personal","reads":"mail","at":-1,"ok":[5,null]}', '{"computer":"mac","plan":"personal","way":"browser","reads":["mail","texts"],"at":2}', '{"computer":"windows","plan":"personal","way":"__proto__","reads":["mail"],"at":2}'];
 const VIEWS = [{ width: 1100, height: 820 }, { width: 375, height: 667 }, { width: 320, height: 568 }];
 const dice = seed => { let x = seed * 7919 + 13; return n => { x = (x * 1103515245 + 12345) & 0x7fffffff; return (x >> 8) % n; }; };
 
@@ -27,7 +27,7 @@ const wrongHere = () => {
   if (/undefined|NaN|\[object/.test(screen.innerText)) out.push('odd words on the screen');
   if (at === 'Question 1 of 2' && next.disabled !== !(screen.querySelector('[name=computer]:checked') && screen.querySelector('[name=plan]:checked'))) out.push('Continue does not fit the first answers');
   if (at === 'Question 2 of 2' && next.disabled === [...screen.querySelectorAll('.all input')].some(i => i.checked)) out.push('Continue does not fit what may be read');
-  if (at === 'Your steps') { const short = screen.querySelector('.short').innerText; if (/Windows/.test(short) && /Text messages/.test(short)) out.push('text messages with Windows'); if (screen.querySelectorAll('.mine > li:not(.part)').length < 3) out.push('hardly any steps'); }
+  if (at === 'Your steps') { const short = screen.querySelector('.short').innerText; if (/Windows/.test(short) && /Text messages/.test(short)) out.push('text messages with Windows'); if (screen.querySelectorAll('.mine > li:not(.part)').length < 2) out.push('hardly any steps'); if (screen.querySelectorAll('#way').length !== 1) out.push('no way to choose between the app and the browser'); }
   return out;
 };
 
@@ -58,6 +58,22 @@ async function questions({ browser, url, find, seed }) {
   };
   for (let i = 0; i < 9; i += 3) await Promise.all([lane(i), lane(i + 1), lane(i + 2)]);
 
+  // Claude shows the page in a frame and opens every link itself, whatever the page says. "Set up" must stay on the page there, also when it is pressed before the page is ready.
+  for (const [which, early] of [[0], [1], [2], [1, true]]) {
+    const where = `"Set up" number ${which + 1}${early ? ', pressed early' : ''}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce' }), page = await ctx.newPage();
+    page.setDefaultTimeout(5000);
+    await page.addInitScript(([n, early]) => {
+      window.addEventListener('click', e => { const a = e.target.closest?.('a[href^="http"]'); if (a) window.left = a.href; }, true);
+      if (early) new MutationObserver((_, me) => { const b = document.querySelectorAll('.start')[n]; if (b) { me.disconnect(); b.click(); } }).observe(document, { childList: true, subtree: true });
+    }, [which, early]);
+    try {
+      await page.goto(url); if (!early) await page.locator('.start').nth(which).click(); await page.waitForTimeout(200);
+      const [open, left] = await page.evaluate(() => [document.getElementById('flow').open, window.left]);
+      if (!open) find(where, 'the questions do not come up'); if (left) find(where, `it leads away to ${left.slice(0, 40)}`);
+    } catch (e) { find(where, e.message); }
+    await ctx.close();
+  }
+
   // Straight through on each computer: what Claude is told must be what was chosen.
   for (const [platform, computer, plan, training] of [['MacIntel', 'Mac', 'Personal', true], ['Win32', 'Windows', 'Personal', false], ['MacIntel', 'Mac', 'Business', null]]) {
     const where = `the setup on ${computer}, ${plan}`, ctx = await browser.newContext({ viewport: VIEWS[0], reducedMotion: 'reduce', timezoneId: 'America/Denver' }), page = await ctx.newPage();
@@ -79,6 +95,16 @@ async function questions({ browser, url, find, seed }) {
       for (const words of [`My computer: ${computer}`, 'Google accounts: 1', '(mail)', '(calendar)', '(drive)', 'My time zone: ']) if (!told.includes(words)) find(where, `the message for Claude does not say "${words}"`);
       if (told.includes('- Training: ') !== !!training) find(where, 'the message for Claude says something else about AI training');
       if (/\{\{|undefined/.test(told)) find(where, 'the message for Claude has a blank in it');
+      await page.locator('#way').click(); await page.waitForTimeout(400);
+      // The other way, with the app. Its message must hold the same choices, and be copied in case the app does not open.
+      if (await page.locator('.mine > li').count() !== (plan === 'Business' ? 3 : 2)) find(where, 'with the app there are more steps than needed');
+      await page.locator('.mine summary', { hasText: 'Open the app and press send' }).click();
+      const app = await page.locator('#open').getAttribute('href'), beside = decodeURIComponent(app.split('?q=')[1]);
+      if (!app.startsWith('claude://code/new?q=')) find(where, 'the button does not open the app');
+      for (const words of ['START-BESIDE.md', `My computer: ${computer}`, '(mail)', 'My time zone: ']) if (!beside.includes(words)) find(where, `the message for the app does not say "${words}"`);
+      await page.evaluate(() => { const a = document.getElementById('open'); a.removeAttribute('href'); navigator.clipboard.writeText = async t => { window.copied = t; }; a.click(); });
+      if (await page.evaluate(() => window.copied) !== beside) find(where, 'the message for the app is not copied');
+      if (!await page.getByText('Nothing opened?').isVisible()) find(where, 'it does not say what to do if the app does not open');
     } catch (e) { find(where, e.message); }
     await ctx.close();
   }
