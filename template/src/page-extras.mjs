@@ -1,5 +1,5 @@
 /**
- * The parts of the page around the briefing: the buttons for one bucket, the sorted mail (#mail), the
+ * The parts of the page around the briefing: the filter that three pages share, the sorted mail (#mail), the
  * calendar (#calendar), the introduction and settings (#start), feedback (#feedback), and at the foot
  * who makes it, with a way to support that. What they do in the browser is in page/choices.js, mail.js, filter.js, cal-live.js,
  * calendar.js, accounts.js, start.js and talk.js.
@@ -7,7 +7,8 @@
 import { GROUPS } from './billers.mjs';
 import { gmailThreadUrl, openAs } from './home-account.mjs';
 import { maker } from './maker.mjs';
-import { accountOf, accounts, chose, mailboxes, person, reads, sources, version } from './person.mjs';
+import { accountOf, accounts, chose, commit, mailboxes, person, reads, sources, version } from './person.mjs';
+import { LEVELS } from './priority.mjs';
 import { KINDS, SAFETY, SOURCES, includes } from './sources.mjs';
 import { lines, noted } from './trouble.mjs';
 
@@ -39,8 +40,27 @@ export function troubleNote() {
 }
 export const anyTrouble = () => noted().length > 0;
 
-/** Shows only what belongs to one bucket. page/filter.js puts the buckets in, by the names they have now. */
-export const bucketFilter = () => `<div id="filter-box" class="for-mail" hidden><div class="filters" id="filters" role="group" aria-label="Show one bucket"></div><p class="small" id="filter-says" role="status"></p></div>`;
+/** The account something was sent to, as the filter knows it: "a0" is the first mailbox. */
+export const boxCode = email => { const i = mailboxes.findIndex(a => a.email.toLowerCase() === String(email || '').toLowerCase()); return i < 0 ? '' : `a${i}`; };
+
+/**
+ * The filter, the same on the Briefing, under Tasks and under Mail: first where it comes from, then the
+ * bucket within email, then how pressing it is. One choice holds for all three (page/filter.js, which also
+ * puts the buckets in, by the names they have now). `on` is the place, `more` what only that place can filter by.
+ */
+const oneOf = (by, name, list, cls = '') => `<label${cls}><span>${name}</span><select data-by="${by}">${list.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>`;
+export const filterButton = on => `<button type="button" class="check filter-open" aria-expanded="false" aria-controls="filter-${on}">Filter</button>`;
+export const filterBar = (on, more = '') => {
+  const each = mailboxes.length > 1 ? mailboxes.map(a => [boxCode(a.email), `Email to ${a.label || a.email}`]) : [];
+  const from = on === 'mail' ? [['', 'All email'], ...each]
+    : [['', 'Everywhere'], ...(mailboxes.length ? [['mail', each.length ? 'All email' : 'Email'], ...each] : []), ...(reads('texts') ? [['text', 'Texts']] : []), ...(reads('calendar') ? [['event', 'Calendar']] : []), ...(on === 'tasks' ? [['own', 'Your own tasks']] : [])];
+  return `<div class="filters" id="filter-${on}" data-filter="${on}">
+        ${from.length > 2 ? oneOf('from', 'Where from', from) : ''}
+        ${mailboxes.length ? oneOf('bucket', 'Email bucket', [['', 'All buckets']]) : ''}
+        ${oneOf('level', 'Priority', [['', 'Any priority'], ...Object.entries(LEVELS)])}
+        ${more}</div>
+      <p class="filter-says small" data-says="${on}" hidden><span role="status"></span> <button type="button" class="link-btn" data-clear>Clear the filter</button></p>`;
+};
 
 /** The new mail in a few lines, at the end of the briefing. */
 export const mailSide = () => `<section class="group for-mail" id="mail-box"><div class="group-top"><h2>New mail, <span class="mail-count">0</span></h2></div>
@@ -52,11 +72,11 @@ export const mailPage = () => `
 <div class="view" id="mail-page" data-view="mail" hidden>
   <div class="band"><div class="wrap">
     <h2 class="vh">Mail</h2>
-    <div class="pick" role="group" aria-label="Which bucket" id="mail-chips"></div>
     <div class="tools">
       <label class="find"><span>Search</span><input type="search" id="mail-find" placeholder="Name or word" autocomplete="off"></label>
-      <label><span>Show</span><select id="mail-since"><option value="new">What is new</option><option value="week">The whole week</option></select></label>
-      <label class="tickbox"><input type="checkbox" id="mail-only"><span>Only what wants an answer</span></label>
+      <label><span>Show</span><select id="mail-since"><option value="new">What is new</option><option value="week">The whole week</option><option value="wants">What wants an answer</option></select></label>
+      ${filterButton('mail')}
+      ${filterBar('mail')}
     </div></div></div>
   <div class="wrap body">
     <p class="small"><span id="mail-about"></span> Press a message to read it. Moving one here changes nothing in ${mailboxes.some(a => a.kind === 'google') ? 'Gmail' : 'Outlook'}. <button type="button" class="link-btn open-start" data-at="buckets">Change the buckets</button></p>
@@ -189,9 +209,36 @@ export const calendarPage = () => `
   <div class="sheet-do"><button type="submit" class="kit-btn" id="event-save">Save</button><button type="button" class="plain" id="event-close">Cancel</button><button type="button" class="link-btn" id="event-delete">Delete</button></div>
 </form></dialog>`;
 
+/** Opening emails in the Gmail tab that is open needs a helper on the Mac: setup/mac/gmail-tab.sh in the kit, at the version in use. page/start.js offers it on a Mac with Chrome only. */
+const gmails = mailboxes.filter(a => a.kind === 'google');
+const tabLine = gmails.length && /^[0-9a-f]{40}$/.test(commit) ? `bash -c "$(curl -fsSL https://raw.githubusercontent.com/${maker.kit}/${commit}/setup/mac/gmail-tab.sh)" gmail ${maker.kit} ${commit}` : '';
+const copyLine = (line, says) => `<button type="button" class="link-btn kit-copy" data-copy="${esc(line)}">${says}</button>`;
+const gmailTab = () => (!tabLine ? '' : `    <div data-step-body="gmail" hidden>
+      <h3>Emails in the Gmail tab you already have open</h3>
+      <p>An email you press here opens a new tab each time. A small helper on your Mac can show it in the Gmail tab that is open already, in the Chrome profile of its account. You can leave this out. Everything works without it.</p>
+      <p>You set it up once, on each Mac where you read your briefing in Chrome. It takes about two minutes.</p>
+      <ol class="presses">
+        <li>Press <b>Command</b> and the <b>space bar</b>, type <b>Terminal</b> and press <b>Return</b>. A window for typing opens.</li>
+        <li>${copyLine(tabLine, 'Copy this line')}. Click into the Terminal window, press <b>Command</b> and <b>V</b>, then <b>Return</b>.<code>${esc(tabLine)}</code></li>
+        <li>Your Mac asks whether “Briefing Gmail Tab” may control Google Chrome. Press <b>Allow</b>, or <b>OK</b>. When Terminal says “It works”, press an email here and try it.</li>
+      </ol>
+      <h3>What the helper does</h3>
+      <ul class="safety">
+        <li>It looks at the addresses and titles of your tabs in Chrome, to find the right one. The permission your Mac asks for would allow more than that.</li>
+        <li>It reads no mail, and nothing leaves your Mac.</li>
+        <li>If you are writing in that Gmail tab, the tab moves on to the email you press. Gmail normally keeps what you wrote under Drafts.</li>
+      </ul>
+      <dl>
+        <dt>Emails open in small windows of their own</dt><dd>Then Gmail is also installed as an app on your Mac. Put the line in again: at the end it says which switch to press.</dd>
+        ${gmails.length > 1 ? '<dt>An account opens in the wrong Chrome profile</dt><dd>Open claude.ai/code, choose “daily-briefing” and write: “Open my emails from this address in their own Chrome profile”, with the address.</dd>' : ''}
+        <dt>You do not want it any more</dt><dd>${copyLine('bash ~/Library/Application\\ Support/Daily\\ Briefing\\ Gmail/gmail-tab.sh --remove', 'Copy the line that takes it away')} and put it into Terminal the same way.</dd>
+      </dl>
+    </div>
+`);
+
 export const startPage = () => `
 <dialog id="start-page" aria-labelledby="start-page-title">
-  ${top('start-page', 'Settings', `<div class="pick" role="group" aria-label="Which part">${[['read', 'How it works'], ['accounts', 'Accounts'], ['reads', 'What it reads'], ['names', 'Names'], ['buckets', 'Buckets'], ['matters', 'What matters'], ['calendar', 'Calendar'], ['help', 'Help']].filter(([id]) => ({ names: reads('texts'), buckets: reads('mail'), calendar: reads('calendar') })[id] ?? true).map(([id, t], i) => `<button type="button" data-step-tab="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`)}
+  ${top('start-page', 'Settings', `<div class="pick" role="group" aria-label="Which part">${[['read', 'How it works'], ['accounts', 'Accounts'], ['reads', 'What it reads'], ['names', 'Names'], ['buckets', 'Buckets'], ['matters', 'What matters'], ['calendar', 'Calendar'], ['gmail', 'Opening emails'], ['help', 'Help']].filter(([id]) => ({ names: reads('texts'), buckets: reads('mail'), calendar: reads('calendar'), gmail: Boolean(tabLine) })[id] ?? true).map(([id, t], i) => `<button type="button" data-step-tab="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`)}
   <div class="wrap task-body start-body">
     <div data-step-body="read">
       <h3>Hello {{NAME}}. This page is written for you.</h3>
@@ -201,8 +248,9 @@ export const startPage = () => `
         <dt>Your turn</dt><dd>What is waiting on you, with who said what. Each source is a link to the message itself.</dd>
         <dt>Tasks</dt><dd>Everything still open. Press the box when something is done, or the line to read more about it. When something it reads shows that it is done, it is ticked for you. You can add tasks of your own, and put one off until a day you choose.</dd>
         <dt>Projects</dt><dd>For work that runs over several messages and dates. Your Claude may suggest one, or you start it yourself under Projects. It then keeps an overview of where it stands. You need not use this.</dd>
-        ${reads('mail') ? `<dt>Mail</dt><dd>Every message, sorted into buckets that you choose, under “Buckets” here.</dd>
-        <dt>One bucket at a time</dt><dd>Press a bucket above the stories, and the page shows only what belongs to it. Press “All” to see everything again.</dd>` : ''}
+        ${reads('mail') ? `<dt>Mail</dt><dd>Every message, sorted into buckets that you choose, under “Buckets” here.</dd>` : ''}
+        <dt>Filter</dt><dd>Shows only part of it: by where it comes from,${reads('mail') ? ' by bucket,' : ''} or by priority. It is the same on the Briefing${reads('mail') ? ', under Tasks and under Mail' : ' and under Tasks'}, and what you choose holds until you press “Clear the filter”.</dd>
+        <dt>Priority</dt><dd>High is what is due today or tomorrow, what says it is urgent, what you ask for under “What matters” here, and what your Claude finds pressing. Low is what can wait.</dd>
         ${chose('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. Add, move and delete things there, and your phone shows it too.</dd>' : reads('calendar') ? '<dt>Calendar</dt><dd>Your whole calendar. You change it in Outlook.</dd>' : ''}
         <dt>Bills</dt><dd>What you pay, when it is due, and the way to each account page. Off until you turn it on, under “Bills” or under “What it reads” here.</dd>
         <dt>Search</dt><dd>Looks through everything on this page, and through earlier briefings.</dd>
@@ -261,7 +309,7 @@ ${chose('calendar') ? `      <h3>The same events on your phone and computer</h3>
         <dt>A family calendar in iCloud</dt><dd>That one stays with Apple, and this page cannot show it. A Google calendar that you share with your family does show here.</dd>
       </dl>` : ''}
     </div>
-    <div data-step-body="help" hidden>
+${gmailTab()}    <div data-step-body="help" hidden>
       <h3>If something is not right</h3>
       <p class="kept-here" id="start-here" hidden><b>What you tick, add and choose is kept in this browser only.</b> Your other devices and the briefing cannot see it yet. Open claude.ai/code, choose “daily-briefing” and write: “My page does not keep my choices.”</p>
       <dl>
@@ -331,19 +379,20 @@ function calendarFacts({ sections }, week, me) {
 const whatFor = () => Object.fromEntries([['google', 'Google'], ['microsoft', 'Microsoft']].map(([kind, from]) => [kind, Object.fromEntries(SOURCES.filter(s => s.from === from).map(s => [s.what, { name: s.name, reads: s.reads }]))]));
 
 /** What the page's own code needs, as data. "<" is written so that no mail can end the script. */
-export function pageData(briefing, personal, week = [], older = []) {
+export function pageData(briefing, personal, week = [], older = [], levelOf = () => ({})) {
   const { mail = { buckets: [], rows: [] } } = briefing.sections;
   // The newest conversations can be opened here; a page has room for only so many words.
   let room = 1500000;
   const words = p => { const size = JSON.stringify(p || []).length; return p?.length && (room -= size) > 0 ? p : 0; };
-  // Which mailbox it is in, if there are several, and where it opens if that is not the main one.
+  // Which mailbox it was sent to, if there are several, and where it opens if that is not the main one.
   const whose = r => {
     const a = accountOf(r.a);
-    if (!a || (mailboxes.length < 2 && a.kind === 'google')) return [];
-    return [mailboxes.length > 1 ? a.label : '', a.email === personal && a.kind === 'google' ? '' : r.l || gmailThreadUrl(a.email, r.t), a.kind === 'microsoft' ? 1 : 0];
+    if (!a || (mailboxes.length < 2 && a.kind === 'google')) return ['', '', 0];
+    return [mailboxes.length > 1 ? (accountOf(r.to) || a).label : '', a.email === personal && a.kind === 'google' ? '' : r.l || gmailThreadUrl(a.email, r.t), a.kind === 'microsoft' ? 1 : 0];
   };
+  const pressing = r => { const x = levelOf(r); return [x.level || 'normal', x.why || '']; };
   const data = {
-    rows: mail.rows.map(r => [r.k, r.t, r.n, r.e, r.s, r.at, r.w ? 1 : 0, r.b, r.g || r.f || '', words(r.p), ...whose(r)]),
+    rows: mail.rows.map(r => [r.k, r.t, r.n, r.e, r.s, r.at, r.w ? 1 : 0, r.b, r.g || r.f || '', words(r.p), ...whose(r), boxCode(r.to || r.a), ...pressing(r)]),
     older, // mail that a story or a task is about and that is not in the list: name, thread, sender, bucket
     calendar: calendarFacts(briefing, week, personal), since: briefing.since || 0, choices: briefing.choices || { buckets: { list: mail.buckets } },
     thread: gmailThreadUrl(personal, 'THREAD'), compose: openAs(personal, 'https://mail.google.com/mail/?view=cm&fs=1').replace(/^https:\/\/accounts\..*$/, 'https://mail.google.com/mail/?view=cm&fs=1'),

@@ -6,6 +6,10 @@
   var byId = function (id) { return document.getElementById(id); };
   var all = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var el = function (tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  // The helper that opens emails in the Gmail tab that is open works on a Mac with Chrome. Elsewhere nothing speaks of it.
+  var helps = /Mac/.test(navigator.platform || '') && !(navigator.maxTouchPoints > 1) && /Chrome\//.test(navigator.userAgent) && !/ (Edg|OPR)\//.test(navigator.userAgent);
+  if (!helps) all('[data-step-tab="gmail"], [data-step-body="gmail"]').forEach(function (x) { x.remove(); });
+  helps = helps && !!document.querySelector('[data-step-tab="gmail"]');
   var page = byId('start-page'), saved = byId('start-saved'), tabs = all('[data-step-tab]', page).map(function (b) { return b.getAttribute('data-step-tab'); }), tab = 'read', touched = false;
 
   function show(name) {
@@ -124,6 +128,18 @@
   // ── opening ─────────────────────────────────────────────────────────────────
   B.page('start', page, function () { drawn = ''; draw(); fillWishes(); show(tab); });
   all('.open-start').forEach(function (b) { b.addEventListener('click', function () { touched = true; tab = b.getAttribute('data-at') || 'read'; if (page.open) show(tab); else B.open('start'); }); });
+  // Whoever comes back from the tab an email opened in is told of that helper, once.
+  if (helps) {
+    var away = false;
+    var told = function () { if (!C.get('page').gmailTab) C.change('page', function (d) { d.gmailTab = d.gmailTab || new Date().toISOString(); return d; }).catch(function () {}); };
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href*="mail.google.com"]')) away = true; });
+    all('[data-step-body="gmail"] .kit-copy').forEach(function (b) { b.addEventListener('click', told); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden || !away || C.get('page').gmailTab) return;
+      away = false; told();
+      B.say('Emails can also open in the Gmail tab you already have open.', 'Show me how', function () { touched = true; tab = 'gmail'; if (page.open) show(tab); else B.open('start'); });
+    });
+  }
   var seen = function () { return !!C.get('page').welcomed; }, first = !seen() && !location.hash;
   page.addEventListener('close', function () {
     byId('start-page-title').textContent = 'Settings';

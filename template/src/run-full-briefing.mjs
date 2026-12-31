@@ -907,9 +907,12 @@ const mail = sortMail({
   needsAnswer: c => sectionOf.get(c.conversationKey)?.waits,
   // The id stays the same as a conversation goes on, and what was moved by hand is kept by it.
   threadOf: c => threadIdsByAccount(c)[linksFor.get(c)?.viewThreadAccount] || '',
+  // Where it was sent, which is not always where it opens, and whom {{NAME}} answers as a rule.
+  sentTo: c => linksFor.get(c)?.home || '',
+  answersOften: email => (assistantState.patterns?.correspondents?.[email]?.replies || 0) >= 3,
   viewOf: c => { const l = linksFor.get(c); return { a: l?.viewThreadAccount || '', ...(/^https:/.test(l?.viewThreadId || '') && { l: l.viewThreadId }) }; }
 });
-fs.writeFileSync(SORT_FILE, sortText(mail, choices.moves));
+fs.writeFileSync(SORT_FILE, sortText(mail, choices.moves, choices.wishes));
 const cite = buildRefs({ conversations, texts: freshTexts, events: [...weekEvents, ...laterEvents], tasks: todos.filter(t => !isOwn(t) && !(t.later?.until > scheduleISO)), files: drive.files, benEmails });
 // An update is a small change to a briefing, not the briefing he last read.
 const lastBriefAt = Math.max(0, ...(assistantState.recentRuns || []).filter(r => r.kind !== 'update').map(r => Date.parse(r.completedAt) || 0));

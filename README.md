@@ -13,6 +13,19 @@ Send them the setup page. It asks two questions, shows their own steps in moving
 the rest and tests it. The task is `setup/HANDOVER.md`. `npm run page` builds `setup/START.md`, which that message points to,
 and the page as `dist/setup-page.html`; that one is published as a Claude artifact.
 
+There are two ways. The page takes the second one and offers the first below the steps, because nobody has gone through it for real yet. Once a few people have,
+make it the first on a computer: `A.way` in `setup/page.html`.
+
+- **With the Claude app** (`way: 'app'`). The page opens the app with `setup/MESSAGE-BESIDE.md`, through a `claude://code/new?q=` link, and copies the
+  message too, because a page like this may not open an app in every browser. That Claude runs on the person's own computer and follows `setup/BESIDE.md` (built as
+  `setup/START-BESIDE.md`): it opens each page in the app's own browser, beside the chat, and presses what leads on. Signing in, giving access and every
+  password stay with the person. Then it opens claude.ai/code there with the same `MESSAGE.md` as below, and helps with what that one asks for. The work itself stays in the cloud: a
+  usual computer has neither git nor Node, and the morning run is there anyway. On a Mac it also runs `install.sh` for the texts, with `BRIEFING_BY=claude`.
+- **In the browser.** The person goes through the pages with moving pictures and opens claude.ai/code with `MESSAGE.md`. Also for a phone.
+
+`npm run page -- --trial BRANCH` makes `dist/setup-page-trial.html`, which leads to the instructions on a pushed branch: to try the setup before it is on `main`.
+Nothing here can play the app itself, so try a change to `BESIDE.md` once on a real Mac or Windows computer.
+
 ## Changing it
 
 - `template/`: the scripts, prompts and page every copy gets. `{{NAME}}`, `{{EMAIL}}` and the
@@ -62,6 +75,23 @@ true: whoever changes what is read changes them in the same step.
 `setup/sources.test.mjs` plays a whole morning with every sensible combination, and `setup/mac.test.mjs`
 the Mac's part with invented messages. That one runs without a Mac, so try a change there on a real one too.
 
+## Emails in the Gmail tab that is open
+
+A link to an email goes straight to its thread in the mailbox, to answer there, and opens a new tab each time. The page cannot
+help that: Gmail cuts the tie to any page that opens it (its header `Cross-Origin-Opener-Policy`, since January 2026).
+On a Mac with Chrome a small app can: `setup/mac/gmail-tab.js`, installed by `setup/mac/gmail-tab.sh` with nothing to download from
+Apple. It asks Chrome through Apple's scripting which tabs there are, in every profile, shows the email in the Gmail tab of
+the same account and closes the new one. Where an account is not signed in, one sign-in page takes every further email.
+Where Gmail is installed as an app, Chrome (since 139) moves the email into a window of that app, which nothing outside can
+bring to the front: then the new window stays and the one from the email before is closed. It works best with that turned
+off, in the settings Chrome has for that app: "Opening supported links", "Open in Chrome browser". An account that is signed in
+to two profiles can be told to open in its own one every time: `gmail-tab.sh --own <address>`. An update keeps that.
+macOS asks once whether it may control Chrome.
+
+Nobody gets it by itself: no step of the setup and no update installs it, and an update of the kit does not reach one that is in use. The page offers it,
+on a Mac with Chrome only: Settings, "Opening emails", with one line for Terminal that names the version in use, and once in a line at the foot of the
+page, when someone comes back from an email (`src/page/start.js`). `prompts/help.md` has the rest. `setup/gmail-tab.test.mjs` tries it with an invented Chrome, so try a change on a real Mac too.
+
 ## Several accounts, and Microsoft
 
 `accounts` in `person.json` holds the accounts besides `email`; `setup/new-person.mjs` says in its head what one looks like.
@@ -84,10 +114,15 @@ try a change to it in a real account too.
 
 A person sorts their mail into buckets on the page, and says there what matters to them. The page
 keeps that in its own store (`choices/buckets`, `moves`, `wishes`, `page`), which only they and
-their Claude can open. The buttons above the stories show one bucket at a time (`src/page/filter.js`):
-each story, task and plan carries the short names of the mail it is about (`data-in`, from `mailFinder`),
-and the page looks up which bucket that mail is in now. Each run reads it with `db_list`, sorts what is new (`src/buckets.mjs`,
+their Claude can open. Each story, task and plan carries the short names of the mail it is about (`data-in`,
+from `mailFinder`), and the page looks up which bucket that mail is in now. Each run reads it with `db_list`, sorts what is new (`src/buckets.mjs`,
 `src/sort-mail.mjs`) and remembers who always goes where. Nothing is moved in the mailbox.
+
+One filter serves the Briefing, Tasks and Mail (`filterBar`, `src/page/filter.js`): where something comes from
+(`data-via`), the bucket within email, and how pressing it is (`data-level`). One choice holds on all three.
+`src/priority.mjs` decides that level for stories, tasks and mail alike, and orders the tasks within a day by it. The run's
+judgement counts first (`priority` of a story, `matters_most` and `can_wait` for mail), then plain rules, which say
+why on the page. It also finds the day in "please answer by Friday".
 
 In the same step the run writes one line for each conversation that is new or has a new message
 (`src/synopsis.mjs`). The page shows it while the conversation is closed. Stories have a `synopsis` for the

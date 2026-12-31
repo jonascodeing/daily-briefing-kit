@@ -72,7 +72,8 @@ a.commit()`, home], { input: JSON.stringify(messages) });
   const has = branch => sh('git', ['ls-remote', origin, `refs/heads/${branch}`]).trim() !== '';
   return {
     home, folder, origin, choose, has,
-    install: (...args) => spawnSync('bash', [path.join(MAC, 'install.sh'), ...(args.length ? args : ['friend/daily-briefing-kit', COMMIT, 'maria/daily-briefing'])], { env, cwd: home, encoding: 'utf8' }),
+    install: Object.assign((...args) => spawnSync('bash', [path.join(MAC, 'install.sh'), ...(args.length ? args : ['friend/daily-briefing-kit', COMMIT, 'maria/daily-briefing'])], { env, cwd: home, encoding: 'utf8' }),
+      { with: more => spawnSync('bash', [path.join(MAC, 'install.sh'), 'friend/daily-briefing-kit', COMMIT, 'maria/daily-briefing'], { env: { ...env, ...more }, cwd: home, encoding: 'utf8' }) }),
     send: () => JSON.parse(spawnSync('python3', ['-B', path.join(folder, 'texts.py'), 'send'], { env, encoding: 'utf8' }).stdout),
     got: () => open(execFileSync('git', ['-C', origin, 'show', 'texts:texts.enc'], { maxBuffer: 1e8 })),
     commits: () => Number(sh('git', ['-C', origin, 'rev-list', '--count', 'texts'])),
@@ -197,6 +198,26 @@ test('it says what is wrong instead of going on', { timeout: 120000 }, () => {
     assert.equal(m.send().why, 'no-permission');
     fs.rmSync(path.join(m.home, 'Library/Messages'), { recursive: true });
     assert.equal(m.send().why, 'no-messages');
+  } finally { m.close(); }
+});
+
+test('run by Claude it never waits for a key: it says what is next, stops, and goes on when run again', { timeout: 120000 }, () => {
+  const m = mac([{ handle: '+15550104477', text: 'Hello' }, { handle: '+15550102222', text: 'Hello too' }], { contacts: false });
+  const by = (env = {}) => m.install.with({ BRIEFING_BY: 'claude', BRIEFING_TTY: '/nowhere', ...env });
+  try {
+    const key = by({ BRIEFING_URL: path.join(m.home, 'Repository not found') });
+    assert.equal(key.status, 3, key.stdout + key.stderr);
+    assert.match(key.stdout, /Address: https:\/\/github\.com\/maria\/daily-briefing\/settings\/keys\/new\n[\s\S]*Key: ssh-ed25519 AAAA Briefing texts\n[\s\S]*\nNEXT: key\n$/);
+    assert.doesNotMatch(key.stdout + key.stderr, /secret|Return key/);
+    assert.doesNotMatch(m.said(), /pbcopy|open http/, 'its page opens beside the chat, not in another browser');
+    const allow = by();
+    assert.equal(allow.status, 3, allow.stdout + allow.stderr);
+    assert.match(allow.stdout, /Full Disk Access[\s\S]*\nNEXT: permission\n$/);
+    const done = by();
+    assert.equal(done.status, 0, done.stdout + done.stderr);
+    assert.match(done.stdout, /One more thing[\s\S]*Step 4 of 4 is done: 2 messages/);
+    assert.doesNotMatch(done.stdout, /NEXT:/);
+    assert.equal(m.said().match(/ssh-keygen/g).length + m.said().match(/osacompile/g).length, 2, 'one key and one app, however often it is run');
   } finally { m.close(); }
 });
 

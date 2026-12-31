@@ -27,11 +27,11 @@ export function essentials(out) {
 }
 
 /** A new copy in a folder of its own, with a repository beside it, and ways to run its scripts. */
-export function workshop(person, { maker } = {}) {
+export function workshop(person, { maker, release } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-practice-'));
   const home = path.join(dir, 'home'), work = path.join(home, 'daily-briefing'), tmp = path.join(dir, 'tmp');
   for (const d of [home, tmp]) fs.mkdirSync(d, { recursive: true });
-  copyFor(work, { sources: ['mail', 'calendar'], ...person });
+  copyFor(work, { sources: ['mail', 'calendar'], ...person }, release);
   if (maker) fs.writeFileSync(path.join(work, 'src/maker.mjs'), `export const maker = ${JSON.stringify({ kit: 'example/kit', name: '', support: '', contact: '', ...maker })};\n`);
   const prompts = Object.fromEntries(fs.readdirSync(path.join(work, 'prompts')).map(f => [f, fs.readFileSync(path.join(work, 'prompts', f), 'utf8')]));
   for (const f of fs.readdirSync(path.join(work, 'src')).filter(n => n.endsWith('.mjs'))) {
