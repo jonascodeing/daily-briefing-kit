@@ -510,7 +510,7 @@ In a few short lines:
   changes in Google Calendar. Events from Outlook show there too, and are changed in Outlook. The first time, Claude asks whether the page may use it: I choose
   Allow. If I have an iPhone or a Mac, or use Outlook on Windows, **Settings**, then **Calendar**, says how the same
   events show up there;
-- only if I sit at a Mac and Gmail is read: that an email I press opens a new tab, and that a small helper can show it in the Gmail tab I have open
+- only if I sit at a Mac, Gmail is read and the page has **Opening emails** under **Settings**: that an email I press opens a new tab, and that a small helper can show it in the Gmail tab I have open
   already, in Chrome. That is optional. **Settings**, then **Opening emails**, has the steps. Do not start it now;
 - when it is rewritten, and that each run uses some of my Claude plan;
 - **if anything is wrong or should change:** open https://claude.ai/code , choose
